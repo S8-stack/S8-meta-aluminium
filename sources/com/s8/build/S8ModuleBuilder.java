@@ -5,8 +5,8 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
-import com.s8.core.io.json.JSON_Lexicon;
-import com.s8.core.io.json.utilities.JOOS_BufferedFileReader;
+import com.s8.base.io.json.JSON_Lexicon;
+import com.s8.base.io.json.utilities.JOOS_BufferedFileReader;
 
 public class S8ModuleBuilder {
 

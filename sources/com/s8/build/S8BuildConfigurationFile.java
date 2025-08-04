@@ -1,7 +1,7 @@
 package com.s8.build;
 
-import com.s8.core.io.json.JSON_Field;
-import com.s8.core.io.json.JSON_Type;
+import com.s8.base.io.json.JSON_Field;
+import com.s8.base.io.json.JSON_Type;
 
 @JSON_Type(name="build", sub= {})
 public class S8BuildConfigurationFile {

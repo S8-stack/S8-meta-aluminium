@@ -4,9 +4,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+import com.s8.base.io.json.JSON_Lexicon;
+import com.s8.base.io.json.types.JSON_CompilingException;
 import com.s8.build.lists.S8Modules;
-import com.s8.core.io.json.JSON_Lexicon;
-import com.s8.core.io.json.types.JSON_CompilingException;
 
 
 /**
