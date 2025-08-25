@@ -17,17 +17,28 @@ public class S8BuildConfiguration {
 	/**
 	 * module name
 	 */
-	public final String moduleName;
+	private String moduleJavaName;
+
+	/**
+	 * module name
+	 */
+	private String moduleWebName;
+	
+	
+	/**
+	 * assets name
+	 */
+	private String moduleAssetsName;
 
 	/**
 	 * target name
 	 */
-	public final String targetName;
+	private String targetName;
 
 	/**
 	 * dependencies
 	 */
-	public final String[] dependencies;
+	private String[] dependencies;
 
 	/**
 	 * 
@@ -35,12 +46,38 @@ public class S8BuildConfiguration {
 	 * @param targetName
 	 * @param dependencies
 	 */
-	public S8BuildConfiguration(String moduleName, String targetName, String[] dependencies) {
+	public S8BuildConfiguration() {
 		super();
-		this.moduleName = moduleName;
-		this.targetName = targetName;
-		this.dependencies = dependencies;
 	}
+	
+
+	public String getJavaName() {
+		return moduleJavaName;
+	}
+
+
+	public String getWebName() {
+		return moduleWebName;
+	}
+
+
+	public String getModuleAssetsName() {
+		return moduleAssetsName;
+	}
+
+
+	public String getTargetName() {
+		return targetName;
+	}
+	
+
+	public String[] getDependencies() {
+		return dependencies;
+	}
+
+
+
+
 
 	public static S8BuildConfiguration load(Path path) throws IOException {
 		return load(path.toString());
@@ -49,6 +86,7 @@ public class S8BuildConfiguration {
 	
 	public static S8BuildConfiguration load(String pathname) throws IOException {
 
+		S8BuildConfiguration config = new S8BuildConfiguration();
 		Properties properties = new Properties();
 		FileInputStream fileInputStream = null;
 
@@ -69,14 +107,16 @@ public class S8BuildConfiguration {
 			}
 		}
 
-		String moduleName = properties.getProperty("module");
-		if(moduleName != null) {
-			moduleName = moduleName.trim();
+		String moduleJavaName = properties.getProperty("module.java");
+		if(moduleJavaName != null) {
+			moduleJavaName = moduleJavaName.trim();
 		}
 		else {
 			throw new IOException("Build file is missing the module property");
 		}
-
+		config.moduleJavaName = moduleJavaName;
+		
+		
 		String targetName = properties.getProperty("target");
 		if(targetName != null) {
 			targetName = targetName.trim();
@@ -84,6 +124,8 @@ public class S8BuildConfiguration {
 		else {
 			throw new IOException("Build file is missing the target property");
 		}
+		config.targetName = targetName;
+		
 
 		String[] dependencies = new String[0];
 		String dependenciesProperty = properties.getProperty("dependencies");
@@ -95,17 +137,28 @@ public class S8BuildConfiguration {
 				dependencies[i] = array[i];
 			}
 		}
+		config.dependencies = dependencies;
 		/* else: just no dependencies */
 		
 		
+		String moduleWebName = properties.getProperty("module.web");
+		if(moduleWebName != null) {
+			moduleWebName = moduleWebName.trim();
+		}
+		else {
+			moduleWebName = targetName;
+		}
+		config.moduleWebName = moduleWebName;
+		
+		
 		/* module name */
-		return new S8BuildConfiguration(moduleName, targetName, dependencies);
+		return config;
 	}
 	
 
 	@Override
 	public String toString() {
-		return "S8BuildConfiguration [\n" + "module name = " + moduleName + ",\n" + "target name = " + targetName
+		return "S8BuildConfiguration [\n" + "module name = " + moduleJavaName + ",\n" + "target name = " + targetName
 				+ ",\n" + "dependencies = " + Arrays.toString(dependencies) + ']';
 	}
 

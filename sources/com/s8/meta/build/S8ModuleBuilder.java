@@ -5,6 +5,10 @@ import java.nio.file.Path;
 
 import com.s8.meta.modular.S8Env;
 
+
+/**
+ * 
+ */
 public class S8ModuleBuilder {
 
 
@@ -80,19 +84,19 @@ public class S8ModuleBuilder {
 	 */
 	private void setConfig(S8BuildConfiguration config) throws S8BuildException {
 		
-		if(config.targetName == null) {
+		if(config.getTargetName() == null) {
 			throw new S8BuildException("[S8ModuleBuilder] config declared module name MUST be non-null.");
 		}
 		
-		if(!config.targetName.equals(targetName)) {
-			throw new S8BuildException("[S8ModuleBuilder] config declared module name ("+config.targetName+") is conflicting with "
+		if(!config.getTargetName().equals(targetName)) {
+			throw new S8BuildException("[S8ModuleBuilder] config declared module name ("+config.getTargetName()+") is conflicting with "
 					+ "prompted name ("+targetName+").");
 		}
 
-		this.javaName = config.moduleName;
+		this.javaName = config.getJavaName();
 		
 		StringBuilder dependenciesCmdBuilder = new StringBuilder();
-		String[] dependencies = config.dependencies;
+		String[] dependencies = config.getDependencies();
 		int n = dependencies.length;
 		for(int i = 0; i<n; i++) {
 			
@@ -197,7 +201,7 @@ public class S8ModuleBuilder {
 		/* <web-sources> */
 		
 		if(cmd.isPresent(REPO_WEBSOURCES_PATHNAME)) {
-			if(cmd.isPresent(REPO_WEBSOURCES_PATHNAME + '/' + targetName)) {
+			if(cmd.isPresent(REPO_WEBSOURCES_PATHNAME + '/' + config.getWebName())) {
 				
 				S8CommandLauncher cmd2 = new S8CommandLauncher(S8Env.LOCAL.getProdRootPath()
 						.resolve(targetName).resolve(STACK_WEBCLASSES_PATHNAME));
@@ -207,8 +211,8 @@ public class S8ModuleBuilder {
 				cmd2.cleanUp(targetName, false);
 				
 				S8BuildUtilities.copyAll(
-						moduleRepoPath.resolve(REPO_WEBSOURCES_PATHNAME).resolve(targetName), 
-						moduleStackPath.resolve(STACK_WEBCLASSES_PATHNAME).resolve(targetName), 64);
+						moduleRepoPath.resolve(REPO_WEBSOURCES_PATHNAME).resolve(config.getWebName()), 
+						moduleStackPath.resolve(STACK_WEBCLASSES_PATHNAME).resolve(config.getWebName()), 64);
 				
 			}
 			else {
