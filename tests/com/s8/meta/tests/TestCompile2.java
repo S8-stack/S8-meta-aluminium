@@ -22,7 +22,7 @@ public class TestCompile2 {
 		/* target */
 		//for(String target : targets) { new S8ModuleBuilder(target).build(); }
 		
-		S8StackBuilder stackBuilder = new S8StackBuilder("S8-core-web-xenon");
+		S8StackBuilder stackBuilder = new S8StackBuilder("Qx-core-physics");
 		stackBuilder.build();
 	}
 
