@@ -88,23 +88,15 @@ public class S8BuildConfiguration {
 
 		S8BuildConfiguration config = new S8BuildConfiguration();
 		Properties properties = new Properties();
-		FileInputStream fileInputStream = null;
+		
 
-		try {
+		try (FileInputStream fileInputStream = new FileInputStream(pathname)){
 
-			fileInputStream = new FileInputStream(pathname);
+			
 			properties.load(fileInputStream);
 
 		} catch (IOException ex) {
 			System.out.println(ex.getMessage());
-		} finally {
-			if (fileInputStream != null) {
-				try {
-					fileInputStream.close();
-				} catch (IOException e) {
-					e.printStackTrace();
-				}
-			}
 		}
 
 		String moduleJavaName = properties.getProperty("module.java");
@@ -112,7 +104,7 @@ public class S8BuildConfiguration {
 			moduleJavaName = moduleJavaName.trim();
 		}
 		else {
-			throw new IOException("Build file is missing the module property");
+			throw new IOException("Build file is missing the ${module.java} property");
 		}
 		config.moduleJavaName = moduleJavaName;
 		

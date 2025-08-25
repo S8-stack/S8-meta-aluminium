@@ -43,9 +43,9 @@ public class S8Module {
 	
 	public final String webPath;
 	
-	public final String webSources;
+	public final String webSourcesPathname;
 	
-	public final String staticAssets;
+	public final String staticAssetsPathname;
 	
 	//public final S8Module[] dependencies;
 
@@ -65,8 +65,8 @@ public class S8Module {
 		this.modulePathname = params.modulePathname;
 		
 		this.webPath = params.webPath;
-		this.webSources = params.webSources;
-		this.staticAssets = params.staticAssets;
+		this.webSourcesPathname = params.webSources;
+		this.staticAssetsPathname = params.staticAssets;
 		
 		//this.dependencies = params.dependencies;
 	}
@@ -77,12 +77,12 @@ public class S8Module {
 	}
 	
 	public Path getWebSourcesLocalPath() {
-		return S8Env.LOCAL.getRootPath().resolve(webSources);
+		return S8Env.LOCAL.getRootPath().resolve(modulePathname).resolve(webSourcesPathname);
 	}
 	
 	
 	public Path getStaticAssetsLocalPath() {
-		return S8Env.LOCAL.getRootPath().resolve(staticAssets);
+		return S8Env.LOCAL.getRootPath().resolve(modulePathname).resolve(staticAssetsPathname);
 	}	
 	
 
