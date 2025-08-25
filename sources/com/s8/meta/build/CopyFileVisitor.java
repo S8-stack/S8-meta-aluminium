@@ -1,4 +1,4 @@
-package com.s8.build;
+package com.s8.meta.build;
 
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;

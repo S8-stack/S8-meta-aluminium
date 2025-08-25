@@ -1,4 +1,4 @@
-package com.s8.build.lists;
+package com.s8.meta.build.lists;
 
 public class S8Modules {
 	

@@ -1,13 +1,4 @@
-package com.s8.build;
-
-import java.io.IOException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-
-import com.s8.base.io.json.JSON_Lexicon;
-import com.s8.base.io.json.types.JSON_CompilingException;
-import com.s8.build.lists.S8Modules;
-
+package com.s8.meta.build;
 
 /**
  * 
@@ -26,7 +17,8 @@ public class S8Build {
 	 * @throws JSON_CompilingException
 	 * @throws S8BuildException
 	 */
-	public static void launch(String JAVA_home, String root, String stack) 
+	/*
+	public static void launch(String root, String stack) 
 			throws IOException, S8CmdException, JSON_CompilingException, S8BuildException {
 		
 		
@@ -37,7 +29,7 @@ public class S8Build {
 	
 		JSON_Lexicon context;
 		try {
-			context = JSON_Lexicon.from(S8BuildConfigurationFile.class);
+			context = JSON_Lexicon.from(S8BuildConfiguration.class);
 		} catch (JSON_CompilingException e) {
 			e.printStackTrace();
 			throw new S8BuildException("Failed to build S8BuildConfigurationFile context");
@@ -45,10 +37,11 @@ public class S8Build {
 		
 		for(String repoPathname : repositories) {
 			Path repoPath = Paths.get(repoPathname);
-			S8ModuleBuilder moduleBuilder = new S8ModuleBuilder(JAVA_home, repoPath, stackPath);
+			S8ModuleBuilder moduleBuilder = new S8ModuleBuilder(repoPath, stackPath);
 			moduleBuilder.build(context);
 		}
 	}
+	*/
 	
 	
 }

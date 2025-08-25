@@ -1,4 +1,4 @@
-package com.s8.build.js;
+package com.s8.meta.build.js;
 
 public interface JS_Enum {
 	

@@ -1,4 +1,4 @@
-package com.s8.build;
+package com.s8.meta.build;
 
 import java.io.BufferedReader;
 import java.io.File;

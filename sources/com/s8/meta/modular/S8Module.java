@@ -1,0 +1,91 @@
+package com.s8.meta.modular;
+
+import java.nio.file.Path;
+
+/**
+ * 
+ */
+public class S8Module {
+
+
+	
+	public final class Params {
+		
+		/**
+		 * The name of the module
+		 */
+		//public String javaModuleName;
+		
+		public String modulePathname;
+		
+		public String webPath;
+		
+		public String webSources = "web-sources";
+		
+		public String staticAssets = "static-assets";
+		
+		//public S8Module[] dependencies = new S8Module[] { };
+		
+		
+	}
+	
+	
+	public @FunctionalInterface interface ParamsBuilder {
+		
+		public void build(Params params);
+		
+	}
+	
+	
+	//public final String javaModuleName;
+	
+	public final String modulePathname;
+	
+	public final String webPath;
+	
+	public final String webSources;
+	
+	public final String staticAssets;
+	
+	//public final S8Module[] dependencies;
+
+	
+	public S8Module(ParamsBuilder paramsBuilder) {
+		super();
+		Params params = new Params();
+		
+		paramsBuilder.build(params);
+		
+		/*
+		if(params.javaModuleName == null) { System.err.println("[S8-META] ERROR : Module name is not set!"); }
+		this.javaModuleName = params.javaModuleName;
+		*/
+		
+		if(params.modulePathname == null) { System.err.println("[S8-META] ERROR : Module name is not set!"); }
+		this.modulePathname = params.modulePathname;
+		
+		this.webPath = params.webPath;
+		this.webSources = params.webSources;
+		this.staticAssets = params.staticAssets;
+		
+		//this.dependencies = params.dependencies;
+	}
+	
+	
+	public String getModulePathname() {
+		return modulePathname;
+	}
+	
+	public Path getWebSourcesLocalPath() {
+		return S8Env.LOCAL.getRootPath().resolve(webSources);
+	}
+	
+	
+	public Path getStaticAssetsLocalPath() {
+		return S8Env.LOCAL.getRootPath().resolve(staticAssets);
+	}	
+	
+
+	
+	
+}
