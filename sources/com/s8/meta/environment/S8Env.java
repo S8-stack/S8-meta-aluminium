@@ -1,19 +1,23 @@
-package com.s8.meta.modular;
+package com.s8.meta.environment;
 
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Properties;
 
+
+/**
+ * All fields effectively finals, so synchronized initialize method enable full sync
+ */
 public class S8Env {
 
 	public final static String CONF_PATHNAME = "/etc/s8-conf.properties";
 	
+	//public final static String NODE_ID = "node.id";
+	
 	public final static String JAVA_HOME_KEY = "JAVA_HOME";
 	
 	public final static String MODE_KEY = "mode";
-
-	public final static String ROOT_PATHS_KEY = "rootPaths";
 	
 
 	public final static S8Env LOCAL = new S8Env();
@@ -24,9 +28,9 @@ public class S8Env {
 	
 	private String javaHome;
 
-	private S8Mode mode;
+	private S8Mode selectedMode;
 
-	private Path[] rootPaths = new Path[S8Mode.values().length];
+	private S8ModeProperties[] modes;
 
 
 
@@ -34,8 +38,13 @@ public class S8Env {
 	}
 
 
+	
+	/**
+	 * 
+	 */
 	private synchronized void initialize() {
 		if(!isInitialized) {
+			
 
 			Properties properties = new Properties();
 			FileInputStream fileInputStream = null;
@@ -56,13 +65,17 @@ public class S8Env {
 				}
 			}
 
+			//this.nodeId = properties.getProperty(NODE_ID);
+			
 			this.javaHome = properties.getProperty(JAVA_HOME_KEY);
 			
-			this.mode = parseMode(properties.getProperty(MODE_KEY));
+			this.selectedMode = parseMode(properties.getProperty(MODE_KEY));
 			
-			
-			setPathEntry(S8Mode.DEV, Path.of(properties.getProperty(ROOT_PATHS_KEY+".dev")));
-			setPathEntry(S8Mode.PROD, Path.of(properties.getProperty(ROOT_PATHS_KEY+".prod")));
+			modes = new S8ModeProperties[S8Mode.values().length];
+
+			for(S8Mode mode : S8Mode.values()) {
+				modes[mode.ordinal()] = S8ModeProperties.parse(properties, mode);
+			}
 
 			isInitialized = true;
 		}
@@ -90,52 +103,54 @@ public class S8Env {
 
 	}
 
+	
+	
+	/**
+	 * 
+	 * @return the JAVA_HOME parameter
+	 */
 	public String getJavaHome() {
 		initialize();
 		return javaHome;
 	}
 	
+	/**
+	 * 
+	 * @return the mode
+	 */
 	public S8Mode getMode() {
 		initialize();
-		return mode;
+		return selectedMode;
 	}
 
 
-	public Path getRootPath() {
+	public S8ModeProperties getModeProperties(S8Mode mode) {
 		initialize();
-		return getPathEntry(mode);
+		return modes[mode.ordinal()];
+	}
+
+	
+	public Path getRootPath() {
+		return getModeProperties(selectedMode).codeRoot;
 	}
 	
 	
 	public Path getDevRootPath() {
-		initialize();
-		return getPathEntry(S8Mode.DEV);
+		return getModeProperties(S8Mode.DEV).codeRoot;
 	}
 	
 	public Path getProdRootPath() {
-		initialize();
-		return getPathEntry(S8Mode.PROD);
+		return getModeProperties(S8Mode.PROD).codeRoot;
 	}
+	
 
 
 	public void print() {
 		initialize();
 		System.out.println("JAVA_HOME: " + javaHome);
-		System.out.println("mode: " + mode);
-		System.out.println("rootPaths[dev]: " + getPathEntry(S8Mode.DEV));
-		System.out.println("rootPaths[prod]: " + getPathEntry(S8Mode.PROD));
+		System.out.println("mode: " + selectedMode);
+		getModeProperties(S8Mode.DEV).print();
+		getModeProperties(S8Mode.PROD).print();
 	}
 	
-	
-	/*
-	 * internal map
-	 */
-	
-	private void setPathEntry(S8Mode mode, Path path) {
-		rootPaths[mode.ordinal()] = path;
-	}
-	
-	private Path getPathEntry(S8Mode mode) {
-		return rootPaths[mode.ordinal()];
-	}
 }

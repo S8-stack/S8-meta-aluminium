@@ -11,7 +11,7 @@ public class S8StackBuilder {
 	
 	private final Map<String, S8ModuleBuilder> map = new HashMap<>();
 	
-	private final Queue<S8ModuleBuilder> unresolved = new LinkedList<>();
+	private final Queue<S8ModuleBuilder> unresolvedDependencies = new LinkedList<>();
 	
 	private final Queue<S8ModuleBuilder> unbuilt = new LinkedList<>();
 	
@@ -39,8 +39,8 @@ public class S8StackBuilder {
 		
 		getModuleBuilder(rootTargetName);
 		
-		while(!unresolved.isEmpty()) {
-			S8ModuleBuilder moduleBuilder = unresolved.poll();
+		while(!unresolvedDependencies.isEmpty()) {
+			S8ModuleBuilder moduleBuilder = unresolvedDependencies.poll();
 			moduleBuilder.resolveDependencies(this);
 			unbuilt.add(moduleBuilder);
 		}
@@ -72,7 +72,7 @@ public class S8StackBuilder {
 			moduleBuilder = new S8ModuleBuilder(targetName);
 			moduleBuilder.load();
 			map.put(targetName, moduleBuilder);
-			unresolved.add(moduleBuilder);
+			unresolvedDependencies.add(moduleBuilder);
 		}
 		
 		return moduleBuilder;

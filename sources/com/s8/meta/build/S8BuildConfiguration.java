@@ -2,9 +2,10 @@ package com.s8.meta.build;
 
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Properties;
+
+import com.s8.meta.environment.S8Env;
 
 /**
  * 
@@ -12,7 +13,22 @@ import java.util.Properties;
 public class S8BuildConfiguration {
 	
 	
-	public final static String PATHNAME = "build.properties";
+	public final static String FILENAME = "build.properties";
+	
+	
+	public final static String MODULE_JAVA_NAME_KEY = "module.java";
+	
+	//public final static String TARGET_KEY = "target";
+	
+	public final static String DEPENDENCIES_KEY = "dependencies";
+	
+	public final static String MODULE_WEB_NAME = "module.web";
+	
+
+	/**
+	 * target name
+	 */
+	private String targetName;
 
 	/**
 	 * module name
@@ -30,10 +46,6 @@ public class S8BuildConfiguration {
 	 */
 	private String moduleAssetsName;
 
-	/**
-	 * target name
-	 */
-	private String targetName;
 
 	/**
 	 * dependencies
@@ -76,17 +88,16 @@ public class S8BuildConfiguration {
 	}
 
 
-
-
-
-	public static S8BuildConfiguration load(Path path) throws IOException {
-		return load(path.toString());
-	}
-	
-	
-	public static S8BuildConfiguration load(String pathname) throws IOException {
-
+	public static S8BuildConfiguration load(String targetName) throws IOException {
+		
+		
+		String pathname = S8Env.LOCAL.getDevRootPath().resolve(targetName).resolve(FILENAME).toString();
+		
 		S8BuildConfiguration config = new S8BuildConfiguration();
+		
+		config.targetName = targetName;
+		
+		
 		Properties properties = new Properties();
 		
 
@@ -99,7 +110,7 @@ public class S8BuildConfiguration {
 			System.out.println(ex.getMessage());
 		}
 
-		String moduleJavaName = properties.getProperty("module.java");
+		String moduleJavaName = properties.getProperty(MODULE_JAVA_NAME_KEY);
 		if(moduleJavaName != null) {
 			moduleJavaName = moduleJavaName.trim();
 		}
@@ -108,19 +119,9 @@ public class S8BuildConfiguration {
 		}
 		config.moduleJavaName = moduleJavaName;
 		
-		
-		String targetName = properties.getProperty("target");
-		if(targetName != null) {
-			targetName = targetName.trim();
-		}
-		else {
-			throw new IOException("Build file is missing the target property");
-		}
-		config.targetName = targetName;
-		
 
 		String[] dependencies = new String[0];
-		String dependenciesProperty = properties.getProperty("dependencies");
+		String dependenciesProperty = properties.getProperty(DEPENDENCIES_KEY);
 		if(dependenciesProperty != null) {
 			String[] array = dependenciesProperty.trim().split(" *, *");
 			int nDependencies = array.length;
@@ -133,7 +134,7 @@ public class S8BuildConfiguration {
 		/* else: just no dependencies */
 		
 		
-		String moduleWebName = properties.getProperty("module.web");
+		String moduleWebName = properties.getProperty(MODULE_WEB_NAME);
 		if(moduleWebName != null) {
 			moduleWebName = moduleWebName.trim();
 		}

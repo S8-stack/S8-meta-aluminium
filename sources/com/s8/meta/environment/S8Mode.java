@@ -1,23 +1,23 @@
-package com.s8.meta.modular;
+package com.s8.meta.environment;
 
 public enum S8Mode {
 
-	UNDEFINED {
+	UNDEFINED("undefined") {
 		@Override
 		public boolean isJar() {
 			return false;
 		}
 	},
 	
-	DEV {
+	DEV("dev") {
 		@Override
 		public boolean isJar() {
 			return false;
 		}
 	},
 	
-
-	PROD {
+	
+	PROD("prod") {
 		@Override
 		public boolean isJar() {
 			return true;
@@ -25,5 +25,13 @@ public enum S8Mode {
 	};
 
 	public abstract boolean isJar();
+	
+	
+	public final String key;
+	
+	
+	private S8Mode(String key) {
+		this.key = key;
+	}
 
 }

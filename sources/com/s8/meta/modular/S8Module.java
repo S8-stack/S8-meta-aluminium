@@ -2,10 +2,18 @@ package com.s8.meta.modular;
 
 import java.nio.file.Path;
 
+import com.s8.meta.environment.S8Env;
+
+
 /**
- * 
+ * S8 module
  */
 public class S8Module {
+	
+	public final static String DEFAULT_WEB_SOURCES = "web-sources";
+	
+	public final static String DEFAULT_STATIC_ASSETS = "static-assets";
+
 
 
 	
@@ -20,9 +28,9 @@ public class S8Module {
 		
 		public String webPath;
 		
-		public String webSources = "web-sources";
+		public String webSources = DEFAULT_WEB_SOURCES;
 		
-		public String staticAssets = "static-assets";
+		public String staticAssets = DEFAULT_STATIC_ASSETS;
 		
 		//public S8Module[] dependencies = new S8Module[] { };
 		
@@ -72,15 +80,28 @@ public class S8Module {
 	}
 	
 	
+	/**
+	 * 
+	 * @return
+	 */
 	public String getModulePathname() {
 		return modulePathname;
 	}
 	
+	
+	/**
+	 * 
+	 * @return
+	 */
 	public Path getWebSourcesLocalPath() {
 		return S8Env.LOCAL.getRootPath().resolve(modulePathname).resolve(webSourcesPathname);
 	}
 	
 	
+	/**
+	 * 
+	 * @return
+	 */
 	public Path getStaticAssetsLocalPath() {
 		return S8Env.LOCAL.getRootPath().resolve(modulePathname).resolve(staticAssetsPathname);
 	}	

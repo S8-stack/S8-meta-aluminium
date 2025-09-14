@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.s8.meta.modular.S8Env;
+import com.s8.meta.environment.S8Env;
 
 
 /**
@@ -92,11 +92,8 @@ public class S8ModuleBuilder {
 	 * @throws S8BuildException
 	 */
 	public void load() throws IOException, S8BuildException {
-		Path configPath = S8Env.LOCAL.getDevRootPath().
-				resolve(targetName).
-				resolve(S8BuildConfiguration.PATHNAME);
 		
-		config = S8BuildConfiguration.load(configPath);
+		config = S8BuildConfiguration.load(targetName);
 		
 		if(config.getTargetName() == null) {
 			throw new S8BuildException("[S8ModuleBuilder] config declared module name MUST be non-null.");
