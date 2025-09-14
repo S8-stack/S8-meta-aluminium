@@ -131,15 +131,18 @@ public class S8Env {
 
 	
 	public Path getRootPath() {
+		initialize();
 		return getModeProperties(selectedMode).codeRoot;
 	}
 	
 	
 	public Path getDevRootPath() {
+		initialize();
 		return getModeProperties(S8Mode.DEV).codeRoot;
 	}
 	
 	public Path getProdRootPath() {
+		initialize();
 		return getModeProperties(S8Mode.PROD).codeRoot;
 	}
 	

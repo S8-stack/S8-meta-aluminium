@@ -1,5 +1,6 @@
 package com.s8.meta.build;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Arrays;
@@ -13,7 +14,7 @@ import com.s8.meta.environment.S8Env;
 public class S8BuildConfiguration {
 	
 	
-	public final static String FILENAME = "build.properties";
+	public final static String RELATIVE_FILENAME = "build.properties";
 	
 	
 	public final static String MODULE_JAVA_NAME_KEY = "module.java";
@@ -21,8 +22,13 @@ public class S8BuildConfiguration {
 	//public final static String TARGET_KEY = "target";
 	
 	public final static String DEPENDENCIES_KEY = "dependencies";
+
+	public final static String AUTHOR_KEY = "author";
+	
+	public final static String MAIN_CLASS_KEY = "main";
 	
 	public final static String MODULE_WEB_NAME = "module.web";
+
 	
 
 	/**
@@ -45,6 +51,17 @@ public class S8BuildConfiguration {
 	 * assets name
 	 */
 	private String moduleAssetsName;
+	
+	/**
+	 * target name
+	 */
+	private String author;
+	
+	/**
+	 * target name
+	 */
+	private String mainClass;
+
 
 
 	/**
@@ -71,6 +88,16 @@ public class S8BuildConfiguration {
 	public String getWebName() {
 		return moduleWebName;
 	}
+	
+	
+	public String getMainClass() {
+		return mainClass;
+	}
+	
+	
+	public String getAuthor() {
+		return author;
+	}
 
 
 	public String getModuleAssetsName() {
@@ -88,10 +115,10 @@ public class S8BuildConfiguration {
 	}
 
 
-	public static S8BuildConfiguration load(String targetName) throws IOException {
+	public static S8BuildConfiguration load(String targetName) throws S8BuildException, IOException {
 		
 		
-		String pathname = S8Env.LOCAL.getDevRootPath().resolve(targetName).resolve(FILENAME).toString();
+		String filename = S8Env.LOCAL.getDevRootPath().resolve(targetName).resolve(RELATIVE_FILENAME).toString();
 		
 		S8BuildConfiguration config = new S8BuildConfiguration();
 		
@@ -100,8 +127,11 @@ public class S8BuildConfiguration {
 		
 		Properties properties = new Properties();
 		
+		if(!new File(filename).exists()) {
+			throw new S8BuildException("Missing property file for target = "+targetName+" ("+filename+")");
+		}
 
-		try (FileInputStream fileInputStream = new FileInputStream(pathname)){
+		try (FileInputStream fileInputStream = new FileInputStream(filename)){
 
 			
 			properties.load(fileInputStream);
@@ -115,9 +145,15 @@ public class S8BuildConfiguration {
 			moduleJavaName = moduleJavaName.trim();
 		}
 		else {
-			throw new IOException("Build file is missing the ${module.java} property");
+			throw new IOException("Build file is missing the ${module.java} property, for target = "+targetName);
 		}
 		config.moduleJavaName = moduleJavaName;
+		
+		String author = properties.getProperty(AUTHOR_KEY);
+		config.author = author;
+		
+		String mainClass = properties.getProperty(MAIN_CLASS_KEY);
+		config.mainClass = mainClass;
 		
 
 		String[] dependencies = new String[0];
