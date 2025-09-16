@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.s8.meta.build.io.FormattedFileWriter;
+import com.s8.meta.environment.S8Mode;
 
 /**
  * Targer is to generate:
@@ -56,7 +57,10 @@ class MetaInf {
 		if(mainClass != null) {
 			fileWriter.append("Main-Class: " + mainClass + '\n');	
 		}
-
+		
+		/* specify build mode */
+		fileWriter.append("Build-Mode: " + S8Mode.PROD.key + '\n');	
+		
 		if(dependencies.size() > 0) {
 			int n = dependencies.size();
 			StringBuilder classPathBuilder = new StringBuilder();

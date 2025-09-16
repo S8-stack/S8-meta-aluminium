@@ -69,7 +69,7 @@ public class S8Env {
 			
 			this.javaHome = properties.getProperty(JAVA_HOME_KEY);
 			
-			this.selectedMode = parseMode(properties.getProperty(MODE_KEY));
+			this.selectedMode = S8Mode.parse(properties.getProperty(MODE_KEY));
 			
 			modes = new S8ModeProperties[S8Mode.values().length];
 
@@ -83,25 +83,6 @@ public class S8Env {
 
 
 
-	private S8Mode parseMode(String prop) {
-		switch(prop) {
-		case "d" :
-		case "dev" :
-		case "Dev" :
-		case "DEV" :
-			return S8Mode.DEV;
-
-		case "p" :
-		case "prod" :
-		case "Prod" :
-		case "PROD" :
-			return S8Mode.PROD;
-
-
-		default :  return S8Mode.UNDEFINED;
-		}
-
-	}
 
 	
 	
@@ -129,6 +110,10 @@ public class S8Env {
 		return modes[mode.ordinal()];
 	}
 
+	public Path getRootPath(S8Mode mode) {
+		return getModeProperties(mode).codeRoot;
+	}
+	
 	
 	public Path getRootPath() {
 		initialize();
