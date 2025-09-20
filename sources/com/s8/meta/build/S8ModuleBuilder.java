@@ -232,7 +232,7 @@ public class S8ModuleBuilder {
 		MetaInf metaInf = new MetaInf();
 		metaInf.author = "AlphaVentor";
 		dependencies.forEach((targetName, module) -> 
-			metaInf.dependencies.add("../../"+targetName+"/classes/"+targetName+".jar")
+			metaInf.dependencies.add("../../" + targetName + "/classes/" + targetName + ".jar")
 		);
 		metaInf.author = config.getAuthor();
 		metaInf.mainClass = config.getMainClass();

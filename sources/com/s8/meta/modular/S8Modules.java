@@ -1,9 +1,5 @@
 package com.s8.meta.modular;
 
-import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * S8 module
  */
@@ -16,9 +12,9 @@ public class S8Modules {
 	/**
 	 * 
 	 */
-	private final Map<String, S8ModuleProps> map = new HashMap<>(256);
+	//private final Map<String, S8Module> map = new HashMap<>(256);
 
-	private final Object lock = new Object();
+	//private final Object lock = new Object();
 	
 	private S8Modules() {
 		super();
@@ -31,9 +27,11 @@ public class S8Modules {
 	 * @return
 	 * @throws IOException
 	 */
-	public S8ModuleProps getProps(Class<?> type) throws IOException {
+	/*
+	public S8Module getProps(Class<?> type) throws IOException {
 		return getProps(type.getModule());
 	}
+	*/
 	
 	/**
 	 * 
@@ -41,15 +39,16 @@ public class S8Modules {
 	 * @return
 	 * @throws IOException
 	 */
-	public S8ModuleProps getProps(Module module) throws IOException {
+	/*
+	public S8Module getProps(Module module) throws IOException {
 		
 		if(module != null) {
 			String key = module.getName();
 			if(key != null) {
 				synchronized (lock) {
-					S8ModuleProps props = map.get(key);
+					S8Module props = map.get(key);
 					if(props == null) {
-						map.put(key, props = new S8ModuleProps(module));
+						map.put(key, props = new S8Module(module));
 					}
 					return props;
 				}
@@ -62,4 +61,7 @@ public class S8Modules {
 			throw new IOException("no module");
 		}
 	}
+	*/
+	
+	
 }

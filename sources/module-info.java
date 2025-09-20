@@ -1,9 +1,10 @@
 /**
  * 
  */
-import com.s8.meta.modular.S8Module;
+import com.s8.meta.S8Meta;
+import com.s8.meta.modular.S8ModuleDescriptor;
 
-@S8Module(target = "S8-meta")
+@S8ModuleDescriptor(def = S8Meta.class)
 open module com.s8.meta {
 	
 
