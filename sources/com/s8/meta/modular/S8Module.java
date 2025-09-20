@@ -1,19 +1,8 @@
 package com.s8.meta.modular;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.lang.module.ModuleDescriptor;
-import java.lang.module.ModuleDescriptor.Requires;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.net.URL;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.function.BiConsumer;
-import java.util.jar.Manifest;
 
 import com.s8.meta.environment.S8Env;
 import com.s8.meta.environment.S8Mode;
@@ -23,6 +12,7 @@ import com.s8.meta.environment.S8Mode;
  * 
  */
 public class S8Module {
+
 
 	public final static String DECLARED_MODULE_FIELD = "MODULE";
 
@@ -38,7 +28,9 @@ public class S8Module {
 
 		private boolean hasStaticAssets = false;
 
-		public String staticAssetsLocalPathname = "static-assets";
+		private String staticAssetsLocalPathname = "static-assets";
+		
+		private S8Codebase codebase = new S8Codebase();
 
 		public void setVersion(String version) {
 			this.version = version;
@@ -62,6 +54,30 @@ public class S8Module {
 		public void setStaticAssets(String localPathname) {
 			this.hasStaticAssets = true;
 			this.staticAssetsLocalPathname = localPathname;
+		}
+		
+		public void addRowClass(Class<?> objectClass) {
+			codebase.addRowClass(objectClass);
+		}
+		
+		public void addRowClasses(Class<?>... objectClasses) {
+			codebase.addRowClasses(objectClasses);
+		}
+		
+		public void addSpaceClass(Class<?> objectClass) {
+			codebase.addSpaceClass(objectClass);
+		}
+		
+		public void addSpaceClasses(Class<?>... objectClasses) {
+			codebase.addSpaceClasses(objectClasses);
+		}
+		
+		public void addRepoClass(Class<?> objectClass) {
+			codebase.addRepoClass(objectClass);
+		}
+		
+		public void addRepoClasses(Class<?>... objectClasses) {
+			codebase.addRepoClasses(objectClasses);
 		}
 
 	}
@@ -96,11 +112,11 @@ public class S8Module {
 
 	private final String staticAssetsLocalPathname;
 
-	private boolean isLoaded = false;
-
-	private S8Mode mode;
-
-	private Map<String, S8Module> dependencies;
+	private final S8Codebase codebase;
+	
+	private final S8Manifest manifest;
+	
+	private final S8Dependencies dependencies;
 
 	/**
 	 * 
@@ -131,6 +147,13 @@ public class S8Module {
 
 		this.module = getClass().getModule();
 		this.javaName = module.getName();
+		
+		
+		codebase = params.codebase;
+		
+		manifest = new S8Manifest(module);
+		
+		dependencies = new S8Dependencies(module);
 
 	}
 
@@ -158,10 +181,8 @@ public class S8Module {
 	 * @return
 	 */
 	public S8Mode getMode() {
-		discoverMode();
-		return mode;
+		return manifest.getMode();
 	}
-
 
 
 	/**
@@ -215,141 +236,18 @@ public class S8Module {
 	}
 
 
-
-	/**
-	 * 
-	 */
-	private synchronized void discoverMode() {
-		if(!isLoaded) {
-			if(module.isNamed()) {
-
-				ClassLoader loader = module.getClassLoader();
-
-				URL manifestUrl = loader.getResource("META-INF/MANIFEST.MF");
-
-				if (manifestUrl != null) {
-					try (InputStream is = manifestUrl.openStream()) {
-
-						Manifest manifest = new Manifest(is);
-
-						String modeTag = manifest.getMainAttributes().getValue("Build-Mode");
-
-						mode = S8Mode.parse(modeTag);
-
-					} catch (IOException e) {
-						e.printStackTrace();
-						mode = S8Mode.UNDEFINED;
-					}
-				}
-				else {
-
-					/* by default, assume dev mode */
-					mode = S8Mode.DEV;
-				}
-			}
-			else {
-				mode = S8Mode.UNDEFINED;
-			}
-
-
-			isLoaded = true;
-		}
-	}
-
-
-
 	/**
 	 * key : dependency module java name
 	 * value : the unique S8Module
 	 * @param consumer
 	 */
-	public void forEachDependency(BiConsumer<String, S8Module> consumer) {
-		discoverDependencies();
-		dependencies.forEach(consumer);
+	public void forEachDependency(BiConsumer<String, S8Module> consumer) {		
+		dependencies.traverse(consumer);
 	}
-
-
-	/**
-	 * 
-	 */
-	private synchronized void discoverDependencies() {
-
-		// Step 2: Get the ModuleDescriptor
-		ModuleDescriptor descriptor = module.getDescriptor();
-		if (descriptor != null) {
-			Set<Requires> requirements = descriptor.requires();
-			dependencies = new HashMap<>(requirements.size());
-
-
-			ModuleLayer bootLayer = ModuleLayer.boot();
-			for (Module module : bootLayer.modules()) {
-				ModuleDescriptor modDesc = module.getDescriptor();
-				if (modDesc != null) {
-					System.out.println("Module: " + modDesc.name());
-					Set<Requires> modRequires = modDesc.requires();
-					if (modRequires.isEmpty()) {
-						System.out.println(" - No dependencies.");
-					} else {
-						for (Requires req : modRequires) {
-							System.out.println(" - Requires: " + req.name() + " (Modifiers: " + req.modifiers() + ")");
-						}
-					}
-				}
-
-				requirements.forEach(require -> {
-					
-					String dependencyJavaName = require.name();
-					Optional<Module> optional = bootLayer.findModule(dependencyJavaName);
-					if(!optional.isEmpty()) {
-						Module dependency = optional.get();
-						try {
-
-							S8ModuleDescriptor s8ModuleDescriptor = dependency.getAnnotation(S8ModuleDescriptor.class);
-							if(s8ModuleDescriptor == null) {
-								throw new IOException("[S8META] no S8 Module descriptor for : "+dependency);
-							}
-							
-							Class<?> baseClass = s8ModuleDescriptor.def();
-							if(baseClass == null) {
-								throw new IOException("[S8META] no valid class in S8 Module descriptor for : "+dependency);
-							}
-							
-							
-							Field field = baseClass.getDeclaredField(DECLARED_MODULE_FIELD);
-							if(field == null) {
-								throw new IOException("[S8META] Missing a module object called <"+DECLARED_MODULE_FIELD 
-										+ "> for module : " +dependency + ", in baseClass : " + baseClass);
-							}
-							int fieldModifiers = field.getModifiers();
-							if(!Modifier.isStatic(fieldModifiers)) {
-								throw new IOException("[S8META] Module <"+DECLARED_MODULE_FIELD 
-										+ "> must be static, for module : " +dependency + ", in baseClass : " + baseClass);
-							}
-							
-							if(!Modifier.isFinal(fieldModifiers)) {
-								throw new IOException("[S8META] Module <"+DECLARED_MODULE_FIELD 
-										+ "> must be final, for module : " +dependency + ", in baseClass : " + baseClass);
-							}
-							
-							S8Module s8Module = (S8Module) field.get(null);
-							
-							dependencies.put(dependencyJavaName, s8Module);
-							
-						} 
-						catch (NoSuchFieldException | SecurityException | IllegalArgumentException | IllegalAccessException e) {
-							e.printStackTrace();
-						} catch (IOException e) {
-							e.printStackTrace();
-						}
-					}
-				});
-			}
-		}
-		else {
-			dependencies = new HashMap<>();
-			//System.out.println("No module descriptor available (unnamed module).");
-		}
+	
+	
+	public S8Codebase getCodebase() {
+		return codebase;
 	}
-
 
 }
