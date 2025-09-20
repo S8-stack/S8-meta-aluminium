@@ -51,7 +51,7 @@ class S8Manifest {
 
 						String modeTag = manifest.getMainAttributes().getValue("Build-Mode");
 
-						mode = S8Mode.parse(modeTag);
+						mode = modeTag != null ? S8Mode.parse(modeTag) : S8Mode.DEV;
 
 					} catch (IOException e) {
 						e.printStackTrace();

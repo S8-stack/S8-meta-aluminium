@@ -110,8 +110,12 @@ public class S8Env {
 		return modes[mode.ordinal()];
 	}
 
-	public Path getRootPath(S8Mode mode) {
-		return getModeProperties(mode).codeRoot;
+	public Path getRootPath(S8Mode mode) throws IOException {
+		Path path = getModeProperties(mode).codeRoot;
+		if(path == null) { 
+			throw new IOException("[S8Env] root path is undefined for mode : "+mode);
+		}
+		return path;
 	}
 	
 	

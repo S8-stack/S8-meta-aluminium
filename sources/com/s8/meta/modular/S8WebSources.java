@@ -1,25 +1,53 @@
 package com.s8.meta.modular;
 
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
+import java.io.IOException;
+import java.nio.file.Path;
 
-@Retention(RetentionPolicy.RUNTIME)
-@Target(ElementType.MODULE)
-public @interface S8WebSources {
+/**
+ * 
+ */
+public class S8WebSources {
+
+	
+	private final S8Module module;
+
+	private boolean isWebSourcesLoadingDisplayed;
+	
+	private String localPathname;
+	
+	
+	
+	public S8WebSources(S8Module module, S8Module.Params params) {
+		
+		this.module = module;
+		
+		/* <web-sources> */
+		this.localPathname = params.webSourcesLocalPathname;
+		if(localPathname == null) { localPathname = module.getTarget(); }
+		
+		
+		isWebSourcesLoadingDisplayed = params.isWebSourcesLoadingDisplayed;
+		
+		/* </web-sources> */
+	}
+	
 	
 	
 	/**
 	 * 
-	 * @return the path exposed to the web
+	 * @return
+	 * @throws IOException 
 	 */
-	public String webPath();
+	public Path getLocalPath() throws IOException {
+		return module.getRootPath().resolve(localPathname);
+	}
+
 
 	
-	/**
-	 * 
-	 * @return the local pathname to find the web sources
-	 */
-	public String localPathname() default "web-sources";
- }
+	public boolean isVerbose() {
+		return isWebSourcesLoadingDisplayed;
+	}
+
+
+	
+}

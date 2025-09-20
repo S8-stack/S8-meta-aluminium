@@ -18,34 +18,39 @@ public class S8Module {
 
 	public static class Params {
 
-		private String version = "1.0";
+		String version = "1.0";
 
-		private boolean hasWebSources;
+		boolean hasWebSources;
 
-		private String webPath;
-
-		private String webSourcesLocalPathname = "web-sources";
-
-		private boolean hasStaticAssets = false;
-
-		private String staticAssetsLocalPathname = "static-assets";
+		String webSourcesLocalPathname = "web-sources";
 		
-		private S8Codebase codebase = new S8Codebase();
+		boolean isWebSourcesLoadingDisplayed = false;
+
+		boolean hasStaticAssets = false;
+
+		String staticAssetsLocalPathname = "static-assets";
+		
+		S8Codebase codebase = new S8Codebase();
 
 		public void setVersion(String version) {
 			this.version = version;
 		}
-
-		public void setWebSources(String webPath) {
+		
+		public void declareWebSources() {
 			this.hasWebSources = true;
-			this.webPath = webPath;
 		}
 
-		public void setWebSources(String webPath, String localPathname) {
+		/*
+		public void declareWebSources(String localPathname) {
 			this.hasWebSources = true;
-			this.webPath = webPath;
 			this.webSourcesLocalPathname = localPathname;
 		}
+		*/
+		
+		public void showWebSourcesLoading() {
+			this.isWebSourcesLoadingDisplayed = true;
+		}
+
 
 		public void setStaticAssets() {
 			this.hasStaticAssets = true;
@@ -102,15 +107,12 @@ public class S8Module {
 
 	private final String version;
 
-	private final boolean hasWebSources;
-
-	private final String webPath;
-
-	private final String webSourcesLocalPathname;
 
 	private final boolean hasStaticAssets;
 
 	private final String staticAssetsLocalPathname;
+	
+	private final S8WebSources webSources;
 
 	private final S8Codebase codebase;
 	
@@ -133,11 +135,7 @@ public class S8Module {
 
 		this.version = params.version;
 
-		/* <web-sources> */
-		this.hasWebSources = params.hasWebSources;
-		this.webPath = params.webPath;
-		this.webSourcesLocalPathname = params.webSourcesLocalPathname;
-		/* </web-sources> */
+		
 
 		/* <static-assets> */
 		this.hasStaticAssets = params.hasStaticAssets;
@@ -149,6 +147,8 @@ public class S8Module {
 		this.javaName = module.getName();
 		
 		
+		webSources = params.hasWebSources ? new S8WebSources(this, params) : null;	
+		
 		codebase = params.codebase;
 		
 		manifest = new S8Manifest(module);
@@ -157,21 +157,38 @@ public class S8Module {
 
 	}
 
-
+	
 	/**
 	 * 
 	 * @return
+	 * @throws IOException
 	 */
-	public Path getWebSourcesLocalPath() {
-		return S8Env.LOCAL.getRootPath(getMode()).resolve(target).resolve(webSourcesLocalPathname);
+	public S8WebSources getWebSources() throws IOException {
+		if(webSources == null) { throw new IOException("This module has no web sources : "+javaName); }
+		return webSources;
+	}
+	
+	
+	/**
+	 * 
+	 * @return
+	 * @throws IOException 
+	 */
+	public Path getRootPath() throws IOException {
+		return S8Env.LOCAL.getRootPath(getMode()).resolve(getTarget());
 	}
 
-
+	
+	
 	/**
 	 * 
 	 * @return
+	 * @throws IOException 
 	 */
-	public Path getStaticAssetsLocalPath() {
+	public Path getStaticAssetsLocalPath() throws IOException {
+		if(!hasStaticAssets) { 
+			throw new IOException("The " + javaName + " module has no static assets."); 
+			}
 		return S8Env.LOCAL.getRootPath(getMode()).resolve(target).resolve(staticAssetsLocalPathname);
 	}	
 
@@ -217,16 +234,7 @@ public class S8Module {
 	 * @return true if this module has web sources, false otherwise
 	 */
 	public boolean hasWebSources() {
-		return hasWebSources;
-	}
-
-
-	/**
-	 * 
-	 * @return the path used to exposed web sources to the web
-	 */
-	public String getWebPath() {
-		return webPath;
+		return webSources != null;
 	}
 
 

@@ -61,7 +61,7 @@ public class S8ModuleUtilities {
 		}
 		else {
 			if(isVerbose) {
-				System.out.print("[S8META] Module "+module+" has no S8ModuleDescriptor annotation");	
+				System.out.println("[S8META] Module "+module+" has no S8ModuleDescriptor annotation");	
 			}
 			return null;
 		}
