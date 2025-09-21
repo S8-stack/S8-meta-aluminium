@@ -1,4 +1,4 @@
-package com.s8.meta.build;
+package com.s8.meta.build.cmd;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -10,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.EnumSet;
+
+import com.s8.meta.build.CopyFileVisitor;
 
 public class S8CommandLauncher {
 

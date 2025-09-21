@@ -11,7 +11,7 @@ import com.s8.meta.environment.S8Env;
 /**
  * 
  */
-public class S8BuildConfiguration {
+public class S8ModuleBuildProps {
 	
 	
 	public final static String RELATIVE_FILENAME = "build.properties";
@@ -73,9 +73,9 @@ public class S8BuildConfiguration {
 	 * 
 	 * @param moduleName
 	 * @param targetName
-	 * @param dependencies
+	 * @param directDependencies
 	 */
-	public S8BuildConfiguration() {
+	public S8ModuleBuildProps() {
 		super();
 	}
 	
@@ -110,17 +110,17 @@ public class S8BuildConfiguration {
 	}
 	
 
-	public String[] getDependencies() {
+	public String[] getShallowDependencies() {
 		return dependencies;
 	}
 
 
-	public static S8BuildConfiguration load(String targetName) throws S8BuildException, IOException {
+	public static S8ModuleBuildProps load(String targetName) throws S8BuildException, IOException {
 		
 		
 		String filename = S8Env.LOCAL.getDevRootPath().resolve(targetName).resolve(RELATIVE_FILENAME).toString();
 		
-		S8BuildConfiguration config = new S8BuildConfiguration();
+		S8ModuleBuildProps config = new S8ModuleBuildProps();
 		
 		config.targetName = targetName;
 		

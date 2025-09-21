@@ -6,16 +6,18 @@ import java.util.LinkedList;
 import java.util.Map;
 import java.util.Queue;
 
+import com.s8.meta.build.cmd.S8CmdException;
+
 public class S8StackBuilder {
 
 	
 	private final Map<String, S8ModuleBuilder> map = new HashMap<>();
 	
-	private final Queue<S8ModuleBuilder> unresolvedDependencies = new LinkedList<>();
 	
-	private final Queue<S8ModuleBuilder> unbuilt = new LinkedList<>();
+	private final Queue<S8ModuleBuilder> unresolved = new LinkedList<>();
 	
-	private String rootTargetName;
+	
+	private final String rootTargetName;
 	
 	/**
 	 * 
@@ -23,35 +25,32 @@ public class S8StackBuilder {
 	 * @throws S8BuildException
 	 * @throws IOException
 	 */
-	public S8StackBuilder(String rootTargetName) {
+	public S8StackBuilder(String rootTargetName) throws S8BuildException {
 		super();
 		this.rootTargetName = rootTargetName;
+		
+		getModuleBuilder(rootTargetName);
 	}
 	
 	
 	/**
 	 * 
-	 * @throws S8BuildException
-	 * @throws IOException
-	 * @throws S8CmdException
+	 * @return
 	 */
-	public void build() throws S8BuildException, IOException, S8CmdException {
-		
-		getModuleBuilder(rootTargetName);
-		
-		while(!unresolvedDependencies.isEmpty()) {
-			S8ModuleBuilder moduleBuilder = unresolvedDependencies.poll();
-			moduleBuilder.resolveDependencies(this);
-			unbuilt.add(moduleBuilder);
-		}
-		
-		while(!unbuilt.isEmpty()) {
-			S8ModuleBuilder moduleBuilder = unbuilt.poll();
-			if(moduleBuilder.isBuildable()) { moduleBuilder.build(); }
-			else if(!moduleBuilder.isBuilt()) { unbuilt.add(moduleBuilder); }
-		}
+	public String getRootTargetName() {
+		return rootTargetName;
 	}
+
 	
+	/**
+	 * 
+	 * @return
+	 * @throws S8BuildException 
+	 */
+	public S8ModuleBuilder getRootModuleBuilder() throws S8BuildException {
+		return getModuleBuilder(rootTargetName);
+	}
+
 	
 	
 	/**
@@ -61,23 +60,54 @@ public class S8StackBuilder {
 	 * @throws S8BuildException
 	 * @throws IOException 
 	 */
-	public S8ModuleBuilder getModuleBuilder(String targetName) throws S8BuildException, IOException {
+	public S8ModuleBuilder getModuleBuilder(String targetName) throws S8BuildException {
 		if(targetName == null) {
 			throw new S8BuildException("[S8StackBuilder] Target name MUST be non null.");
 		}
 		
 		S8ModuleBuilder moduleBuilder = map.get(targetName);
 		
-		if(moduleBuilder == null) {
-			moduleBuilder = new S8ModuleBuilder(targetName);
-			moduleBuilder.load();
+		if(moduleBuilder == null) {			
+			moduleBuilder = new S8ModuleBuilder(this, targetName);
 			map.put(targetName, moduleBuilder);
-			unresolvedDependencies.add(moduleBuilder);
+			unresolved.add(moduleBuilder);
 		}
 		
 		return moduleBuilder;
 	}
 	
 	
+	public void resolve() throws S8BuildException, IOException {
+		while(!unresolved.isEmpty()) {
+			S8ModuleBuilder moduleBuilder = unresolved.poll();
+			moduleBuilder.resolveDependencies();
+		}
+	}
+	
+
+	/**
+	 * 
+	 * @throws IOException
+	 * @throws S8CmdException
+	 * @throws S8BuildException
+	 */
+	public void build() throws IOException, S8CmdException, S8BuildException {
+		
+		resolve();
+
+		Queue<S8ModuleBuilder> unbuilt = new LinkedList<>();
+		map.forEach((target, moduleBuilder) -> unbuilt.add(moduleBuilder));
+		
+		while(!unbuilt.isEmpty()) {
+			S8ModuleBuilder moduleBuilder = unbuilt.poll();
+			if(moduleBuilder.isBuildable()) { moduleBuilder.build(); }
+			else if(!moduleBuilder.isBuilt()) { unbuilt.add(moduleBuilder); }
+		}
+	}
+	
+	
+	public void generateExec() {
+		
+	}
 	
 }

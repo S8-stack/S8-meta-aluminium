@@ -29,14 +29,14 @@ class S8Manifest {
 	 * @return
 	 */
 	public S8Mode getMode() {
-		discover();
+		load();
 		return mode;
 	}
 	
 	/**
 	 * 
 	 */
-	private synchronized void discover() {
+	private synchronized void load() {
 		if(!isLoaded) {
 			if(module.isNamed()) {
 

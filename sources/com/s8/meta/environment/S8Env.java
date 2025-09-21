@@ -90,10 +90,12 @@ public class S8Env {
 	 * 
 	 * @return the JAVA_HOME parameter
 	 */
+	/*
 	public String getJavaHome() {
 		initialize();
 		return javaHome;
 	}
+	*/
 	
 	/**
 	 * 

@@ -130,7 +130,7 @@ public class S8Codebase {
 	 * @return
 	 */
 	public Class<?>[] getRowClasses() {
-		return rowClasses.toArray(n -> new Class<?>[n]);
+		return rowClasses != null ? rowClasses.toArray(n -> new Class<?>[n]) : new Class<?>[0];
 	}
 	
 	
@@ -140,15 +140,16 @@ public class S8Codebase {
 	 * @return
 	 */
 	public Class<?>[] getSpaceClasses() {
-		return spaceClasses.toArray(n -> new Class<?>[n]);
+		return spaceClasses != null ? spaceClasses.toArray(n -> new Class<?>[n]) : new Class<?>[0];
 	}
+	
 	
 	/**
 	 * 
 	 * @return
 	 */
 	public Class<?>[] getRepoClasses() {
-		return repoClasses.toArray(n -> new Class<?>[n]);
+		return repoClasses != null ? repoClasses.toArray(n -> new Class<?>[n]) : new Class<?>[0];
 	}
 	
 }

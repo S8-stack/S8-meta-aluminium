@@ -21,8 +21,6 @@ public class S8Module {
 		String version = "1.0";
 
 		boolean hasWebSources;
-
-		String webSourcesLocalPathname = "web-sources";
 		
 		boolean isWebSourcesLoadingDisplayed = false;
 
@@ -39,13 +37,6 @@ public class S8Module {
 		public void declareWebSources() {
 			this.hasWebSources = true;
 		}
-
-		/*
-		public void declareWebSources(String localPathname) {
-			this.hasWebSources = true;
-			this.webSourcesLocalPathname = localPathname;
-		}
-		*/
 		
 		public void showWebSourcesLoading() {
 			this.isWebSourcesLoadingDisplayed = true;
@@ -147,7 +138,7 @@ public class S8Module {
 		this.javaName = module.getName();
 		
 		
-		webSources = params.hasWebSources ? new S8WebSources(this, params) : null;	
+		webSources = params.hasWebSources ? new S8WebSources(this, params.isWebSourcesLoadingDisplayed) : null;	
 		
 		codebase = params.codebase;
 		

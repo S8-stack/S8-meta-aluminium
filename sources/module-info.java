@@ -9,6 +9,7 @@ open module com.s8.meta {
 	
 
 	exports com.s8.meta.build;
+	exports com.s8.meta.build.cmd;
 	exports com.s8.meta.build.io;
 	exports com.s8.meta.build.js;
 	

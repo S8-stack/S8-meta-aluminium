@@ -1,4 +1,4 @@
-package com.s8.meta.build;
+package com.s8.meta.build.cmd;
 
 
 /**

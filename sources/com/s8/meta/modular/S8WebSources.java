@@ -3,30 +3,32 @@ package com.s8.meta.modular;
 import java.io.IOException;
 import java.nio.file.Path;
 
+import com.s8.meta.environment.S8Mode;
+
 /**
  * 
  */
 public class S8WebSources {
+	
+	public final static String LOCAL_PATHNAME_DEV = "web-sources";
+	
+
+	public final static String LOCAL_PATHNAME_PROD = "web-classes";
 
 	
 	private final S8Module module;
 
 	private boolean isWebSourcesLoadingDisplayed;
 	
-	private String localPathname;
 	
 	
 	
-	public S8WebSources(S8Module module, S8Module.Params params) {
+	public S8WebSources(S8Module module, boolean isVerbose) {
 		
 		this.module = module;
+	
 		
-		/* <web-sources> */
-		this.localPathname = params.webSourcesLocalPathname;
-		if(localPathname == null) { localPathname = module.getTarget(); }
-		
-		
-		isWebSourcesLoadingDisplayed = params.isWebSourcesLoadingDisplayed;
+		this.isWebSourcesLoadingDisplayed = isVerbose;
 		
 		/* </web-sources> */
 	}
@@ -39,7 +41,15 @@ public class S8WebSources {
 	 * @throws IOException 
 	 */
 	public Path getLocalPath() throws IOException {
-		return module.getRootPath().resolve(localPathname);
+		S8Mode mode = module.getMode();
+		switch(mode) {
+		
+		case DEV : return module.getRootPath().resolve(LOCAL_PATHNAME_DEV);
+		
+		case PROD : return module.getRootPath().resolve(LOCAL_PATHNAME_PROD);
+		
+		default : throw new IOException("Cannot process mode : "+mode);
+		} 
 	}
 
 
