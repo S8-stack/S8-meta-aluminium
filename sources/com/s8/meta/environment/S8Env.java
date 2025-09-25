@@ -28,7 +28,6 @@ public class S8Env {
 	
 	private String javaHome;
 
-	private S8Mode selectedMode;
 
 	private S8ModeProperties[] modes;
 
@@ -69,8 +68,6 @@ public class S8Env {
 			
 			this.javaHome = properties.getProperty(JAVA_HOME_KEY);
 			
-			this.selectedMode = S8Mode.parse(properties.getProperty(MODE_KEY));
-			
 			modes = new S8ModeProperties[S8Mode.values().length];
 
 			for(S8Mode mode : S8Mode.values()) {
@@ -97,23 +94,14 @@ public class S8Env {
 	}
 	*/
 	
-	/**
-	 * 
-	 * @return the mode
-	 */
-	public S8Mode getMode() {
-		initialize();
-		return selectedMode;
-	}
-
 
 	public S8ModeProperties getModeProperties(S8Mode mode) {
 		initialize();
 		return modes[mode.ordinal()];
 	}
 
-	public Path getRootPath(S8Mode mode) throws IOException {
-		Path path = getModeProperties(mode).codeRoot;
+	public Path getStackPath(S8Mode mode) throws IOException {
+		Path path = getModeProperties(mode).stackPath;
 		if(path == null) { 
 			throw new IOException("[S8Env] root path is undefined for mode : "+mode);
 		}
@@ -121,20 +109,15 @@ public class S8Env {
 	}
 	
 	
-	public Path getRootPath() {
-		initialize();
-		return getModeProperties(selectedMode).codeRoot;
-	}
-	
 	
 	public Path getDevRootPath() {
 		initialize();
-		return getModeProperties(S8Mode.DEV).codeRoot;
+		return getModeProperties(S8Mode.DEV).stackPath;
 	}
 	
 	public Path getProdRootPath() {
 		initialize();
-		return getModeProperties(S8Mode.PROD).codeRoot;
+		return getModeProperties(S8Mode.PROD).stackPath;
 	}
 	
 
@@ -142,7 +125,6 @@ public class S8Env {
 	public void print() {
 		initialize();
 		System.out.println("JAVA_HOME: " + javaHome);
-		System.out.println("mode: " + selectedMode);
 		getModeProperties(S8Mode.DEV).print();
 		getModeProperties(S8Mode.PROD).print();
 	}

@@ -44,9 +44,9 @@ public class S8WebSources {
 		S8Mode mode = module.getMode();
 		switch(mode) {
 		
-		case DEV : return module.getRootPath().resolve(LOCAL_PATHNAME_DEV);
+		case DEV : return module.getStackPath().resolve(LOCAL_PATHNAME_DEV);
 		
-		case PROD : return module.getRootPath().resolve(LOCAL_PATHNAME_PROD);
+		case PROD : return module.getStackPath().resolve(LOCAL_PATHNAME_PROD);
 		
 		default : throw new IOException("Cannot process mode : "+mode);
 		} 

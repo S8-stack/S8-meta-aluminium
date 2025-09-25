@@ -8,23 +8,30 @@ import java.util.Properties;
  */
 public class S8ModeProperties {
 	
-	public final static String ROOT_PATH_KEY = ".rootPath";
+	public final static String STACK_PATH_KEY = ".stack";
+	
+	public final static String CONFIG_PATH_KEY = ".config";
 	
 	
 	public static S8ModeProperties parse(Properties properties, S8Mode mode) {
 		
 		String pathname;
 		
-		pathname = properties.getProperty(mode.key + ROOT_PATH_KEY);
-		Path codeRoot = pathname != null ? Path.of(pathname) : null;
+		pathname = properties.getProperty(mode.key + STACK_PATH_KEY);
+		Path stackPath = pathname != null ? Path.of(pathname) : null;
 		
-		return new S8ModeProperties(mode, codeRoot);
+		pathname = properties.getProperty(mode.key + CONFIG_PATH_KEY);
+		Path configPath = pathname != null ? Path.of(pathname) : null;
+		
+		return new S8ModeProperties(mode, stackPath, configPath);
 	}
 	
 
 	public S8Mode mode;
 	
-	public final Path codeRoot;
+	public final Path stackPath;
+	
+	public final Path configPath;
 	
 	/**
 	 * 
@@ -32,16 +39,18 @@ public class S8ModeProperties {
 	 * @param codeRoot
 	 * @param dbRoot
 	 */
-	public S8ModeProperties(S8Mode mode, Path codeRoot) {
+	public S8ModeProperties(S8Mode mode, Path stackPath, Path configPath) {
 		super();
 		this.mode = mode;
-		this.codeRoot = codeRoot;
+		this.stackPath = stackPath;
+		this.configPath = configPath;
 	}
 	
 	
 	public void print() {
 		System.out.println("mode KEY = " + mode.key);
-		System.out.println("code root path: " + codeRoot);
+		System.out.println("> stack path: " + stackPath);
+		System.out.println("> config path: " + configPath);
 	}
 	
 }
