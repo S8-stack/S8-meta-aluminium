@@ -1,4 +1,4 @@
-package com.s8.build.cmds;
+package com.s8.meta.cmds;
 
 public class BuildS8Stack {
 
