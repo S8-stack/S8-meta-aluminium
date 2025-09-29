@@ -11,7 +11,6 @@ import java.util.function.BiConsumer;
 import com.s8.meta.build.cmd.S8CmdException;
 import com.s8.meta.build.cmd.S8CommandLauncher;
 import com.s8.meta.build.env.S8BuildEnvironment;
-import com.s8.meta.build.props.S8ModuleBuildProps;
 import com.s8.meta.environment.S8Env;
 
 

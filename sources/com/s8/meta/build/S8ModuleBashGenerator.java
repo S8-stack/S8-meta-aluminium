@@ -41,14 +41,6 @@ public class S8ModuleBashGenerator {
 		
 		/* declare bash */
 		bashBuilder.append("#!/bin/bash\n\n");
-		
-		/* arguments */
-		bashBuilder.append("# Check if an argument is provided\n");
-		bashBuilder.append("if [ $# -eq 0 ]; then\n");
-		bashBuilder.append("    echo \"Error: Please provide an argument\"\n");
-		bashBuilder.append("    echo \"Usage: $0 <argument>\"\n");
-		bashBuilder.append("    exit 1\n");
-		bashBuilder.append("fi\n\n");
 
 		
 		/* declare root path */
@@ -75,7 +67,7 @@ public class S8ModuleBashGenerator {
 		
 
 		bashBuilder.append("# Run the Java application\n");
-		bashBuilder.append("java --module-path \"$MODULE_PATH\" --module \"$MAIN_MODULE/$MAIN_CLASS\" \"$1\"");
+		bashBuilder.append("java --module-path \"$MODULE_PATH\" --module \"$MAIN_MODULE/$MAIN_CLASS\"");
 		
 		String cmd = bashBuilder.toString();
 		

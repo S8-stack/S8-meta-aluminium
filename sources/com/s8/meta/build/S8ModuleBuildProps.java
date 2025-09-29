@@ -1,4 +1,4 @@
-package com.s8.meta.build.props;
+package com.s8.meta.build;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Properties;
 
-import com.s8.meta.build.S8BuildException;
 import com.s8.meta.environment.S8Env;
 
 /**
