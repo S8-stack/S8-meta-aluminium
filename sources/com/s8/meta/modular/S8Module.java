@@ -230,6 +230,10 @@ public class S8Module {
 
 
 
+	/**
+	 * 
+	 * @return
+	 */
 	public boolean hasStaticAssets() {
 		return hasStaticAssets;
 	}
