@@ -54,7 +54,7 @@ public class S8WebSources {
 
 
 	
-	public boolean isVerbose() {
+	public boolean isLoadingVerbose() {
 		return isWebSourcesLoadingDisplayed;
 	}
 

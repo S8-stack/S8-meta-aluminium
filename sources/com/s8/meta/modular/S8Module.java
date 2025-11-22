@@ -16,79 +16,7 @@ public class S8Module {
 
 	public final static String DECLARED_MODULE_FIELD = "MODULE";
 
-	public static class Params {
-
-		String version = "1.0";
-
-		boolean hasWebSources;
-		
-		boolean isWebSourcesLoadingDisplayed = false;
-
-		boolean hasStaticAssets = false;
-
-		String staticAssetsLocalPathname = "static-assets";
-		
-		S8Codebase codebase = new S8Codebase();
-
-		public void setVersion(String version) {
-			this.version = version;
-		}
-		
-		public void declareWebSources() {
-			this.hasWebSources = true;
-		}
-		
-		public void showWebSourcesLoading() {
-			this.isWebSourcesLoadingDisplayed = true;
-		}
-
-
-		public void setStaticAssets() {
-			this.hasStaticAssets = true;
-		}
-
-		public void setStaticAssets(String localPathname) {
-			this.hasStaticAssets = true;
-			this.staticAssetsLocalPathname = localPathname;
-		}
-		
-		public void addRowClass(Class<?> objectClass) {
-			codebase.addRowClass(objectClass);
-		}
-		
-		public void addRowClasses(Class<?>... objectClasses) {
-			codebase.addRowClasses(objectClasses);
-		}
-		
-		public void addSpaceClass(Class<?> objectClass) {
-			codebase.addSpaceClass(objectClass);
-		}
-		
-		public void addSpaceClasses(Class<?>... objectClasses) {
-			codebase.addSpaceClasses(objectClasses);
-		}
-		
-		public void addRepoClass(Class<?> objectClass) {
-			codebase.addRepoClass(objectClass);
-		}
-		
-		public void addRepoClasses(Class<?>... objectClasses) {
-			codebase.addRepoClasses(objectClasses);
-		}
-
-	}
-
-
-	@FunctionalInterface
-	public interface ParamsSetter { 
-
-		/**
-		 * 
-		 * @param params
-		 */
-		public void set(Params params); 
-	}
-
+	
 
 	private final Module module;
 
@@ -105,6 +33,8 @@ public class S8Module {
 	
 	private final S8WebSources webSources;
 
+	private final S8WebAssets webAssets;
+
 	private final S8Codebase codebase;
 	
 	private final S8Manifest manifest;
@@ -116,12 +46,12 @@ public class S8Module {
 	 * @param module
 	 * @throws IOException
 	 */
-	public S8Module(String target, ParamsSetter setter) {
+	public S8Module(String target, S8ModuleParamsSetter setter) {
 		super();
 
 		this.target = target;
 
-		Params params = new Params();
+		S8ModuleParameters params = new S8ModuleParameters();
 		setter.set(params);
 
 		this.version = params.version;
@@ -129,8 +59,8 @@ public class S8Module {
 		
 
 		/* <static-assets> */
-		this.hasStaticAssets = params.hasStaticAssets;
-		this.staticAssetsLocalPathname = params.staticAssetsLocalPathname;
+		this.hasStaticAssets = params.hasSvcAssets;
+		this.staticAssetsLocalPathname = params.svcAssetsLocalPathname;
 		/* </static-assets> */
 
 
@@ -140,6 +70,8 @@ public class S8Module {
 		
 		webSources = params.hasWebSources ? new S8WebSources(this, params.isWebSourcesLoadingDisplayed) : null;	
 		
+		webAssets = params.webAssetsRootPathname != null ? new S8WebAssets(Path.of(params.webAssetsRootPathname), params.isWebSourcesLoadingDisplayed) : null;	
+		
 		codebase = params.codebase;
 		
 		manifest = new S8Manifest(module);
@@ -148,18 +80,6 @@ public class S8Module {
 
 	}
 
-	
-	/**
-	 * 
-	 * @return
-	 * @throws IOException
-	 */
-	public S8WebSources getWebSources() throws IOException {
-		if(webSources == null) { throw new IOException("This module has no web sources : "+javaName); }
-		return webSources;
-	}
-	
-	
 	/**
 	 * 
 	 * @return
@@ -227,6 +147,43 @@ public class S8Module {
 	public boolean hasWebSources() {
 		return webSources != null;
 	}
+	
+
+	
+	/**
+	 * 
+	 * @return
+	 * @throws IOException
+	 */
+	public S8WebSources getWebSources() throws IOException {
+		if(webSources == null) { throw new IOException("This module has no web sources : "+javaName); }
+		return webSources;
+	}
+	
+	
+
+
+	/**
+	 * 
+	 * @return true if this module has web sources, false otherwise
+	 */
+	public boolean hasWebAssets() {
+		return webAssets != null;
+	}
+	
+
+	
+	/**
+	 * 
+	 * @return
+	 * @throws IOException
+	 */
+	public S8WebAssets getWebAssets() throws IOException {
+		if(webAssets == null) { throw new IOException("This module has no web assets : "+javaName); }
+		return webAssets;
+	}
+	
+	
 
 
 
@@ -252,5 +209,6 @@ public class S8Module {
 	public S8Codebase getCodebase() {
 		return codebase;
 	}
+
 
 }
