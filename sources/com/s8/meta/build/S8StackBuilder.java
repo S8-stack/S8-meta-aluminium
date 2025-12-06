@@ -96,7 +96,7 @@ public class S8StackBuilder {
 		resolve();
 
 		Queue<S8ModuleBuilder> unbuilt = new LinkedList<>();
-		map.forEach((target, moduleBuilder) -> unbuilt.add(moduleBuilder));
+		map.forEach((_, moduleBuilder) -> unbuilt.add(moduleBuilder));
 		
 		while(!unbuilt.isEmpty()) {
 			S8ModuleBuilder moduleBuilder = unbuilt.poll();

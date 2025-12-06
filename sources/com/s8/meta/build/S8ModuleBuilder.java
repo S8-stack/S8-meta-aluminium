@@ -273,7 +273,7 @@ public class S8ModuleBuilder {
 
 		MetaInf metaInf = new MetaInf();
 		metaInf.author = "AlphaVentor";
-		deepDependencies.forEach((targetName, module) -> 
+		deepDependencies.forEach((targetName, _) -> 
 		metaInf.dependencies.add("../../" + targetName + "/classes/" + targetName + ".jar")
 				);
 		metaInf.author = props.getAuthor();

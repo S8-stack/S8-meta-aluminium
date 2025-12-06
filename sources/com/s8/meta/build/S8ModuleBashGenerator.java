@@ -61,7 +61,7 @@ public class S8ModuleBashGenerator {
 		
 		String primaryTarget = moduleBuilder.targetName;
 		bashBuilder.append("$ROOT/"+primaryTarget+"/classes/"+primaryTarget+".jar");
-		moduleBuilder.forEachDependency((target, moduleBuilder) -> {
+		moduleBuilder.forEachDependency((target, _) -> {
 			bashBuilder.append(':');
 			bashBuilder.append("$ROOT/"+target+"/classes/"+target+".jar");
 		});
