@@ -1,22 +1,22 @@
 /**
  * 
  */
-import com.s8.meta.S8Meta;
-import com.s8.meta.modular.S8ModuleDescriptor;
+import com.s8.meta.env.S8Meta;
+import com.s8.meta.env.modular.S8ModuleDescriptor;
 
 @S8ModuleDescriptor(def = S8Meta.class)
-open module com.s8.meta {
+open module com.s8.meta.env {
 	
 
-	exports com.s8.meta.build;
-	exports com.s8.meta.build.cmd;
-	exports com.s8.meta.build.io;
-	exports com.s8.meta.build.js;
-	exports com.s8.meta.build.props;
+	exports com.s8.meta.env.build;
+	exports com.s8.meta.env.build.cmd;
+	exports com.s8.meta.env.build.io;
+	exports com.s8.meta.env.build.js;
+	exports com.s8.meta.env.build.props;
 	
-	exports com.s8.meta.environment;
+	exports com.s8.meta.env.environment;
 	
-	exports com.s8.meta.modular;
+	exports com.s8.meta.env.modular;
 	
 	
 	
