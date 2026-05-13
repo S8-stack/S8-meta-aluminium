@@ -1,10 +1,10 @@
 /**
  * 
  */
-import com.s8.meta.env.S8Meta;
+import com.s8.meta.env.S8MetaEnv;
 import com.s8.meta.env.modular.S8ModuleDescriptor;
 
-@S8ModuleDescriptor(def = S8Meta.class)
+@S8ModuleDescriptor(def = S8MetaEnv.class)
 open module com.s8.meta.env {
 	
 

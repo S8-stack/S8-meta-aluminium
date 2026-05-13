@@ -44,6 +44,9 @@ public class S8ModuleBuilder {
 
 	public final S8StackBuilder stackBuilder;
 	
+	
+	public final String origin;
+
 	public final String targetName;
 
 
@@ -58,7 +61,7 @@ public class S8ModuleBuilder {
 	private final S8CommandLauncher cmd;
 
 	private S8ModuleBuildProps props;
-	
+
 	private S8ModuleBashGenerator bashGen;
 
 
@@ -69,9 +72,9 @@ public class S8ModuleBuilder {
 
 	private String javaName;
 
-	
+
 	private boolean isLoaded = false;
-	
+
 	private boolean isResolved = false;
 
 	private boolean isBuilt = false;
@@ -88,10 +91,12 @@ public class S8ModuleBuilder {
 	 * @param cmdPathname
 	 * @throws S8BuildException 
 	 */
-	public S8ModuleBuilder(S8StackBuilder stackBuilder, String targetName) {
+	public S8ModuleBuilder(S8StackBuilder stackBuilder, String origin, String targetName) {
 		super();
 
 		this.stackBuilder = stackBuilder;
+		this.origin = origin;
+		
 		this.targetName = targetName;
 
 
@@ -101,14 +106,14 @@ public class S8ModuleBuilder {
 
 		isLoaded = false;
 	}
-	
-	
-	
+
+
+
 	private void load() throws S8BuildException, IOException {
 		if(!isLoaded) {
-			
+
 			/* <load config> */
-			props = S8ModuleBuildProps.load(targetName);
+			props = S8ModuleBuildProps.load(origin, targetName);
 
 			if(props.getTargetName() == null) {
 				throw new S8BuildException("[S8ModuleBuilder] config declared module name MUST be non-null.");
@@ -123,17 +128,17 @@ public class S8ModuleBuilder {
 
 			System.out.println(targetName + " module : config file loaded");
 			/* </load config> */
-			
+
 			isLoaded = true;
 		}
 	}
-	
-	
+
+
 	public S8ModuleBuildProps getProperties() throws S8BuildException, IOException {
 		load();
 		return props;
 	}
-	
+
 	public String[] getShallowDependencies() throws S8BuildException, IOException {
 		load();
 		return props.getShallowDependencies();
@@ -145,10 +150,11 @@ public class S8ModuleBuilder {
 	public void resolveDependencies() throws S8BuildException, IOException {
 
 		if(!isResolved) {
-			
+
 			/* <populate with builders> */
 			List<S8ModuleBuilder> exploring = new ArrayList<>(), next;
-			for(String dep : getShallowDependencies()) { exploring.add(stackBuilder.getModuleBuilder(dep)); }
+			
+			for(String dep : getShallowDependencies()) { exploring.add(stackBuilder.getModuleBuilder(origin, dep)); }
 
 			int depth = 0;
 			while(depth < 64 && !exploring.isEmpty()) {
@@ -158,7 +164,7 @@ public class S8ModuleBuilder {
 					for(String dep : moduleBuilder.getShallowDependencies()) {
 						if(!deepDependencies.containsKey(dep)) {
 							//try {
-							next.add(stackBuilder.getModuleBuilder(dep));
+							next.add(stackBuilder.getModuleBuilder(moduleBuilder.targetName, dep));
 							//							}
 							//							catch (S8BuildException e) {
 							//								throw new S8BuildException("failed to build "+targetName+", due to: "+e.getMessage());
@@ -170,12 +176,13 @@ public class S8ModuleBuilder {
 				depth++;
 			}
 
+
 			isResolved = true;
 		}
 	}
-	
-	
-	
+
+
+
 	/**
 	 * 
 	 * @param consumer
@@ -250,7 +257,7 @@ public class S8ModuleBuilder {
 
 
 		String javaHome = S8BuildEnvironment.LOCAL.getJavaHome();
-		
+
 		cmd.run(javaHome + "/bin/javac",
 				//path.toFile().getPath(), /* , dir="${basedir}"> */
 				"--module-path", moduleClassPath, //"${dependencies}" />
@@ -378,7 +385,7 @@ public class S8ModuleBuilder {
 		}
 		return classPathBuilder.toString();
 	}
-	
+
 	public S8ModuleBashGenerator getBash() {
 		if(bashGen == null) { bashGen = new S8ModuleBashGenerator(this); }
 		return bashGen;

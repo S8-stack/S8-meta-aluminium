@@ -29,7 +29,7 @@ public class S8StackBuilder {
 		super();
 		this.rootTargetName = rootTargetName;
 		
-		getModuleBuilder(rootTargetName);
+		getModuleBuilder("<root>", rootTargetName);
 	}
 	
 	
@@ -48,7 +48,7 @@ public class S8StackBuilder {
 	 * @throws S8BuildException 
 	 */
 	public S8ModuleBuilder getRootModuleBuilder() throws S8BuildException {
-		return getModuleBuilder(rootTargetName);
+		return getModuleBuilder("<root>", rootTargetName);
 	}
 
 	
@@ -60,7 +60,7 @@ public class S8StackBuilder {
 	 * @throws S8BuildException
 	 * @throws IOException 
 	 */
-	public S8ModuleBuilder getModuleBuilder(String targetName) throws S8BuildException {
+	public S8ModuleBuilder getModuleBuilder(String origin, String targetName) throws S8BuildException {
 		if(targetName == null) {
 			throw new S8BuildException("[S8StackBuilder] Target name MUST be non null.");
 		}
@@ -68,7 +68,7 @@ public class S8StackBuilder {
 		S8ModuleBuilder moduleBuilder = map.get(targetName);
 		
 		if(moduleBuilder == null) {			
-			moduleBuilder = new S8ModuleBuilder(this, targetName);
+			moduleBuilder = new S8ModuleBuilder(this, origin, targetName);
 			map.put(targetName, moduleBuilder);
 			unresolved.add(moduleBuilder);
 		}

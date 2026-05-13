@@ -116,7 +116,7 @@ public class S8ModuleBuildProps {
 	}
 
 
-	public static S8ModuleBuildProps load(String targetName) throws S8BuildException, IOException {
+	public static S8ModuleBuildProps load(String origin, String targetName) throws S8BuildException, IOException {
 		
 		
 		String filename = S8Env.LOCAL.getDevRootPath().resolve(targetName).resolve(RELATIVE_FILENAME).toString();
@@ -129,7 +129,7 @@ public class S8ModuleBuildProps {
 		Properties properties = new Properties();
 		
 		if(!new File(filename).exists()) {
-			throw new S8BuildException("Missing property file for target = "+targetName+" ("+filename+")");
+			throw new S8BuildException("Missing property file for target = "+targetName+" ("+filename+"), required by :"+origin);
 		}
 
 		try (FileInputStream fileInputStream = new FileInputStream(filename)){
