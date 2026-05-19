@@ -1,6 +1,16 @@
 package com.s8.meta.env.agent;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
+import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
+
 public class AgentClient {
+
 	private static final String HOST = "localhost";
     private static final int PORT = 3000;
     private static final String MESSAGE = "Hello from NIO Client!\n";
@@ -14,7 +24,7 @@ public class AgentClient {
         client.connect(new InetSocketAddress(HOST, PORT));
         client.register(selector, SelectionKey.OP_CONNECT);
 
-        System.out.println("🔄 Connecting to " + HOST + ":" + PORT + "...");
+        System.out.println("Connecting to " + HOST + ":" + PORT + "...");
 
         ByteBuffer readBuffer = ByteBuffer.allocate(1024);
 
