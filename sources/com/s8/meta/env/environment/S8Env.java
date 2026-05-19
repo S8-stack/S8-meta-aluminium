@@ -20,6 +20,9 @@ public class S8Env {
 	public final static String MODE_KEY = "mode";
 	
 
+	public final static String LOG_PATHNAME_KEY = "mode";
+	
+
 	public final static S8Env LOCAL = new S8Env();
 
 
@@ -27,6 +30,8 @@ public class S8Env {
 	
 	
 	private String javaHome;
+	
+	private String logPathname;
 
 
 	private S8ModeProperties[] modes;
@@ -68,6 +73,10 @@ public class S8Env {
 			
 			this.javaHome = properties.getProperty(JAVA_HOME_KEY);
 			
+			
+			this.logPathname = properties.getProperty(LOG_PATHNAME_KEY);
+			
+			
 			modes = new S8ModeProperties[S8Mode.values().length];
 
 			for(S8Mode mode : S8Mode.values()) {
@@ -93,6 +102,12 @@ public class S8Env {
 		return javaHome;
 	}
 	*/
+	
+	
+	public String getLogPathname() {
+		initialize();
+		return logPathname;
+	}
 	
 
 	public S8ModeProperties getModeProperties(S8Mode mode) {
