@@ -2,10 +2,12 @@ package com.s8.meta.env.agent.server;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 
-import com.s8.meta.env.agent.BufferUtilities;
+import com.s8.meta.env.agent.Head;
+import com.s8.meta.env.agent.Status;
 
-public class SendMessage extends State {
+public class SendMessage extends Response {
 	
 	public final static byte CODE = 0x62;
 	
@@ -13,45 +15,24 @@ public class SendMessage extends State {
 	public final static int CAPACITY = 256;
 	
 	
-	public final ByteBuffer buffer;
+	public final byte[] bytes;
 	
 	
 	public SendMessage(String text){
-		this.buffer = ByteBuffer.allocate(CAPACITY);
-		this.buffer.put(CODE);
-		BufferUtilities.writeUTF8String(text, buffer);
+		this.bytes = text.getBytes(StandardCharsets.UTF_8);
 		
 	}
 	
 
 	@Override
-	public boolean hasBytesToRead() {
-		return false;
+	public Head onHeadSending() {
+		return new Head(Status.OK, CODE, bytes.length);
 	}
 
-	@Override
-	public int nBytesToRead() {
-		return 0;
-	}
 
 	@Override
-	public State onRead(ByteBuffer buffer) throws IOException {
-		throw new IOException("Nothing to read");
-	}
-
-	@Override
-	public boolean hasBytesToWrite() {
-		return true;
-	}
-
-	@Override
-	public ByteBuffer bytesToWrite() {
-		return buffer;
-	}
-
-	@Override
-	public State onWritten() throws IOException {
-		return new ReceiveHead();
+	public ByteBuffer onBodySending() throws IOException {
+		return ByteBuffer.wrap(bytes);
 	}
 
 }

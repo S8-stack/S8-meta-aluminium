@@ -5,7 +5,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 
-import com.s8.meta.env.agent.Agent;
+import com.s8.meta.env.agent.Head;
 import com.s8.meta.env.agent.Mode;
 
 
@@ -18,9 +18,16 @@ public class Connection {
 	
 	public final SocketChannel clientSocket;
 	
-	public Mode mode;
+	private Mode mode;
 	
-	public State state;
+	/** current request */
+	private Request request;
+	
+	
+	/**
+	 * current response
+	 */
+	private Response response;
 	
 	private ByteBuffer readBuffer = null;
 	
@@ -32,7 +39,7 @@ public class Connection {
 		this.clientSocket = clientSocket;
 		
 		mode = Mode.RECEIVE_HEAD;
-		readBuffer =  ByteBuffer.allocate(Agent.REQUEST_HEAD_LENGTH);
+		readBuffer =  ByteBuffer.allocate(Head.HEAD_LENGTH);
 		key.interestOps(SelectionKey.OP_READ);     // Register for reading
 		
 	}
@@ -49,21 +56,19 @@ public class Connection {
 				readBuffer.flip();
 				
 				if(mode == Mode.RECEIVE_HEAD) {
-					state = receiveHead(readBuffer);
+					request = readRequest(readBuffer);
 					
-
 					mode = Mode.RECEIVE_BODY;
-					readBuffer =  ByteBuffer.allocate(state.requestBodyLength);
+					readBuffer =  ByteBuffer.allocate(request.bodyLength);
 					key.interestOps(SelectionKey.OP_READ);     // Register for reading
 					
 				}
 				else if(mode == Mode.RECEIVE_BODY) {
 					
-					state.onBodyReceived(readBuffer);
+					response = request.onBodyReceived(readBuffer);
 					
 					mode = Mode.SEND_HEAD;
-					writeBuffer =  ByteBuffer.allocate(Agent.RESPONSE_HEAD_LENGTH);
-					state.onHeadSending(writeBuffer);
+					writeBuffer = response.onHeadSending().write();
 					key.interestOps(SelectionKey.OP_WRITE);     // Register for writing
 				}
 
@@ -86,14 +91,14 @@ public class Connection {
 				if(mode == Mode.SEND_HEAD) {
 					
 					mode = Mode.SEND_BODY;
-					writeBuffer = state.onBodySending();
+					writeBuffer = response.onBodySending();
 					key.interestOps(SelectionKey.OP_WRITE);     // Register for writing
 					
 				}
 				else if(mode == Mode.SEND_BODY) {
 					
 					mode = Mode.RECEIVE_HEAD;
-					readBuffer = ByteBuffer.allocate(Agent.REQUEST_HEAD_LENGTH);
+					readBuffer = ByteBuffer.allocate(Head.HEAD_LENGTH);
 					key.interestOps(SelectionKey.OP_READ);     // Register for writing
 				}
 
@@ -105,22 +110,23 @@ public class Connection {
 	}
 	
 	
-	public static State receiveHead(ByteBuffer buffer) {
+	public static Request readRequest(ByteBuffer buffer) throws IOException {
 		
-		int taskCode = buffer.get(0);
+		Head head = Head.read(buffer);
 		
-		int requestBodyLength = buffer.getInt(2);
 		/*
 		int properties = readBuffer.get();
 		if(properties == 1) { System.out.print("hello"); }
 		*/
-		switch(taskCode) {
+		int code = head.bodyType;
 		
-		case LoadFiles.CODE : return new LoadFiles(requestBodyLength);
+		switch(code) {
 		
+		case LoadFiles.CODE : return new LoadFiles(head.bodyLength);
+		
+		default : throw new IOException("Unknown request code : 0x"+ Integer.toHexString(code));
 		
 		}
-		return null;
 	}
 	
 }
