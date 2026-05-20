@@ -63,6 +63,7 @@ public final SelectionKey key;
 		if(request != null) {
 			mode = Mode.SEND_HEAD;
 			writeBuffer = request.onHeadSending().write();
+			writeBuffer.flip();
 			key.interestOps(SelectionKey.OP_WRITE);     // Register for reading	
 		}
 		else {
@@ -83,6 +84,7 @@ public final SelectionKey key;
 					
 					mode = Mode.SEND_BODY;
 					writeBuffer = request.onBodySending();
+					writeBuffer.flip();
 					key.interestOps(SelectionKey.OP_WRITE);     // Register for writing
 					
 				}

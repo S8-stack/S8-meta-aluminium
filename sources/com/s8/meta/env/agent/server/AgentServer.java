@@ -57,11 +57,15 @@ public class AgentServer {
 					if (key.isAcceptable()) {
 						SocketChannel clientSocket = ((ServerSocketChannel) key.channel()).accept();
 						clientSocket.configureBlocking(false);
-						clientSocket.register(selector, SelectionKey.OP_READ);
+						
+						// Register the CLIENT channel for reading (this creates a new key)
+						/* start by reading only (server behavior) */
+		                SelectionKey clientKey = clientSocket.register(selector, SelectionKey.OP_READ);
+						
 						if(isVerbose) {
 							System.out.println("Client connected: " + clientSocket.getRemoteAddress());	
 						}
-						key.attach(new Connection(key, clientSocket));
+						clientKey.attach(new Connection(clientKey, clientSocket));
 					} 
 					else if (key.isReadable()) {
 
@@ -79,6 +83,10 @@ public class AgentServer {
 					key.channel().close();
 				}
 			}
+		}
+		
+		if(isVerbose) {
+			System.out.println("[Agent Server] Server closing... ");			
 		}
 	}
 	

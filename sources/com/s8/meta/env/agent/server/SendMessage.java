@@ -32,7 +32,9 @@ public class SendMessage extends Response {
 
 	@Override
 	public ByteBuffer onBodySending() throws IOException {
-		return ByteBuffer.wrap(bytes);
+		ByteBuffer buffer = ByteBuffer.allocate(bytes.length);
+		buffer.put(bytes);
+		return buffer;
 	}
 
 }

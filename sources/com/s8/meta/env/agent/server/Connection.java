@@ -16,7 +16,7 @@ public class Connection {
 	
 	public final SelectionKey key;
 	
-	public final SocketChannel clientSocket;
+	public final SocketChannel socket;
 	
 	private Mode mode;
 	
@@ -33,10 +33,10 @@ public class Connection {
 	
 	private ByteBuffer writeBuffer = null;
 	
-	public Connection(SelectionKey key ,SocketChannel clientSocket) {
+	public Connection(SelectionKey key ,SocketChannel socket) {
 		super();
 		this.key = key;
-		this.clientSocket = clientSocket;
+		this.socket = socket;
 		
 		mode = Mode.RECEIVE_HEAD;
 		readBuffer =  ByteBuffer.allocate(Head.HEAD_LENGTH);
@@ -50,7 +50,7 @@ public class Connection {
 	public void read() throws IOException {
 		if(mode.isReading()) {
 			
-			int bytesRead = clientSocket.read(readBuffer);
+			int bytesRead = socket.read(readBuffer);
 			
 			if (bytesRead > 0 && !readBuffer.hasRemaining()) {
 				readBuffer.flip();
@@ -69,12 +69,13 @@ public class Connection {
 					
 					mode = Mode.SEND_HEAD;
 					writeBuffer = response.onHeadSending().write();
+					writeBuffer.flip();
 					key.interestOps(SelectionKey.OP_WRITE);     // Register for writing
 				}
 
 			} else if (bytesRead == -1) {
 				System.out.println("Client disconnected");
-				clientSocket.close();
+				socket.close();
 			}
 		}
 	}
@@ -84,7 +85,7 @@ public class Connection {
 	public void write() throws IOException {
 		if(mode.isWriting()) {
 			
-			int nBytesWritten = clientSocket.write(writeBuffer);
+			int nBytesWritten = socket.write(writeBuffer);
 			
 			if (nBytesWritten > 0 && !writeBuffer.hasRemaining()) {
 				
@@ -92,6 +93,7 @@ public class Connection {
 					
 					mode = Mode.SEND_BODY;
 					writeBuffer = response.onBodySending();
+					writeBuffer.flip();
 					key.interestOps(SelectionKey.OP_WRITE);     // Register for writing
 					
 				}
@@ -104,7 +106,7 @@ public class Connection {
 
 			} else if (nBytesWritten == -1) {
 				System.out.println("Client disconnected");
-				clientSocket.close();
+				socket.close();
 			}
 		}
 	}
@@ -119,10 +121,11 @@ public class Connection {
 		if(properties == 1) { System.out.print("hello"); }
 		*/
 		int code = head.bodyType;
-		
+		int bodyLength = head.bodyLength;
 		switch(code) {
 		
-		case LoadFiles.CODE : return new LoadFiles(head.bodyLength);
+		case EchoMessage.CODE : return new EchoMessage(bodyLength);
+		case LoadFiles.CODE : return new LoadFiles(bodyLength);
 		
 		default : throw new IOException("Unknown request code : 0x"+ Integer.toHexString(code));
 		
