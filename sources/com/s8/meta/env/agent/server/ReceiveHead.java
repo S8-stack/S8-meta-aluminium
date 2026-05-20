@@ -1,9 +1,11 @@
-package com.s8.meta.env.agent;
+package com.s8.meta.env.agent.server;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 
-public class SwitchTask extends State {
+import com.s8.meta.env.agent.Agent;
+
+public class ReceiveHead extends State {
 
 
 	@Override
@@ -14,7 +16,7 @@ public class SwitchTask extends State {
 
 	@Override
 	public int nBytesToRead() {
-		return 64;
+		return Agent.REQUEST_HEAD_LENGTH;
 	}
 
 

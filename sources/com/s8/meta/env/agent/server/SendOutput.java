@@ -1,24 +1,25 @@
-package com.s8.meta.env.agent;
+package com.s8.meta.env.agent.server;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 
-public class ReturnResult extends State {
+import com.s8.meta.env.agent.Agent;
+import com.s8.meta.env.agent.BufferUtilities;
+
+public class SendOutput extends State {
 	
 	public final static byte CODE = 0x62;
 	
 	
-	public final static int CAPACITY = 256;
 	
 	
 	public final ByteBuffer buffer;
 	
 	
-	public ReturnResult(String text){
-		this.buffer = ByteBuffer.allocate(CAPACITY);
+	public SendOutput(String text){
+		this.buffer = ByteBuffer.allocate(Agent.RESPONSE_HEAD_LENGTH);
 		this.buffer.put(CODE);
-		writeUTF8String(text, buffer);
-		
+		BufferUtilities.writeUTF8String(text, buffer);
 	}
 	
 
@@ -49,7 +50,7 @@ public class ReturnResult extends State {
 
 	@Override
 	public State onWritten() throws IOException {
-		return new SwitchTask();
+		return new ReceiveHead();
 	}
 
 }

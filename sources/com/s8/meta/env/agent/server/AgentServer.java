@@ -1,4 +1,4 @@
-package com.s8.meta.env.agent;
+package com.s8.meta.env.agent.server;
 
 
 import java.io.IOException;
@@ -12,13 +12,7 @@ import java.util.Iterator;
 
 public class AgentServer {
 
-	public static final int DEFAULT_PORT = 3000;
 	
-	public class Properties {
-		public int port = DEFAULT_PORT;
-		public boolean isVerbose = false;
-	}
-
 	
 	
 	private final int port;
@@ -28,11 +22,10 @@ public class AgentServer {
 	boolean isRunning = false;
 	
 	
-	
-	public AgentServer(Properties properties) {
+	public AgentServer(int port, boolean isVerbose) {
 		super();
-		this.port = properties.port;
-		this.isVerbose = properties.isVerbose;
+		this.port = port;
+		this.isVerbose = isVerbose;
 	}
 	
 	
