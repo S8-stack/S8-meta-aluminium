@@ -1,4 +1,4 @@
-package com.s8.meta.env.agent.server;
+package com.s8.meta.env.agent;
 
 
 import java.io.IOException;

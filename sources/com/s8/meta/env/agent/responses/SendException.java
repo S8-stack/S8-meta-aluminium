@@ -1,4 +1,4 @@
-package com.s8.meta.env.agent.server;
+package com.s8.meta.env.agent.responses;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;

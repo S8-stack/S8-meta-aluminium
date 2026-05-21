@@ -1,8 +1,11 @@
-package com.s8.meta.env.agent.server;
+package com.s8.meta.env.agent.requests;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+
+import com.s8.meta.env.agent.responses.Response;
+import com.s8.meta.env.agent.responses.SendMessage;
 
 public class EchoMessage extends Request {
 	

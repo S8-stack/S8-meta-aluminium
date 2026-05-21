@@ -1,12 +1,14 @@
-package com.s8.meta.env.agent.server;
+package com.s8.meta.env.agent;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 
-import com.s8.meta.env.agent.Head;
-import com.s8.meta.env.agent.Mode;
+import com.s8.meta.env.agent.requests.EchoMessage;
+import com.s8.meta.env.agent.requests.LoadFiles;
+import com.s8.meta.env.agent.requests.Request;
+import com.s8.meta.env.agent.responses.Response;
 
 
 /**

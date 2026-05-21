@@ -1,7 +1,9 @@
-package com.s8.meta.env.agent.server;
+package com.s8.meta.env.agent.requests;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+
+import com.s8.meta.env.agent.responses.Response;
 
 public abstract class Request {
 
