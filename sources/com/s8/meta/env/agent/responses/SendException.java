@@ -2,19 +2,23 @@ package com.s8.meta.env.agent.responses;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 import com.s8.meta.env.agent.Head;
 import com.s8.meta.env.agent.Status;
+import com.s8.meta.env.agent.Utf8String;
 
 /**
  * 
  */
 public class SendException extends Response {
 	
-	public final static byte CODE = 0x62;
+	public final static byte CODE = 0x27;
+	
+	public final static byte MESSAGE_ELEMENT_CODE = 0x01;
+
+	public final static byte STACK_TRACE_ELEMENT_CODE = 0x02;
 	
 	
 	private final Status status;
@@ -69,22 +73,21 @@ public class SendException extends Response {
 		
 		private final int type;
 		
-		private final byte[] bytes;
+		private final Utf8String string;
 
 		public OutputElement(int type, String text) {
 			super();
 			this.type = type;
-			this.bytes = text.getBytes(StandardCharsets.UTF_8);
+			this.string = Utf8String.fromString(text);
 		}
 		
 		public int getBytcount() {
-			return 1 + 4 + bytes.length;
+			return 1 + string.getBytecount();
 		}
 		
 		public void write(ByteBuffer buffer) {
 			buffer.put((byte) type);
-			buffer.putInt(bytes.length);
-			buffer.put(bytes);
+			string.write(buffer);
 		}
 		
 		

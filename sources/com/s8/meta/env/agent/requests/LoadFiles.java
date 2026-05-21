@@ -23,6 +23,8 @@ public class LoadFiles extends Request {
 
 	public final static byte BYTE_MASK0 = 0b00000001;
 
+	public final static byte FILE_HEADER = 0x64;
+
 
 	public LoadFiles(int bytecount) {
 		super(bytecount);
@@ -56,8 +58,9 @@ public class LoadFiles extends Request {
 			int nFiles = buffer.getInt();
 
 			for(int iFile = 0; iFile < nFiles; iFile++) {
-				if(buffer.get() != 0x64) { throw new IOException("Error in format"); }
-				Path path = rootPath.resolve(BufferUtilities.readUTF8String(buffer));
+				if(buffer.get() != FILE_HEADER) { throw new IOException("Error in format"); }
+				String relativePathname = BufferUtilities.readUTF8String(buffer);
+				Path path = rootPath.resolve(relativePathname);
 				byte[] file = BufferUtilities.readBytes(buffer);
 				writeFileToDisk(path, file);
 			}

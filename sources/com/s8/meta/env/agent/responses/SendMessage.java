@@ -9,7 +9,7 @@ import com.s8.meta.env.agent.Status;
 
 public class SendMessage extends Response {
 	
-	public final static byte CODE = 0x62;
+	public final static byte CODE = 0x22;
 	
 	
 	public final static int CAPACITY = 256;
