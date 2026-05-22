@@ -15,7 +15,7 @@ open module com.s8.meta.env {
 	
 	
 	exports com.s8.meta.env.build;
-	exports com.s8.meta.env.build.cmd;
+	exports com.s8.meta.env.cmd;
 	exports com.s8.meta.env.build.io;
 	exports com.s8.meta.env.build.js;
 	exports com.s8.meta.env.build.props;

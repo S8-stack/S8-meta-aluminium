@@ -4,7 +4,7 @@ import java.io.IOException;
 
 import com.s8.meta.env.build.S8BuildException;
 import com.s8.meta.env.build.S8StackBuilder;
-import com.s8.meta.env.build.cmd.S8CmdException;
+import com.s8.meta.env.cmd.S8CmdException;
 
 public class TestCompile2 {
 

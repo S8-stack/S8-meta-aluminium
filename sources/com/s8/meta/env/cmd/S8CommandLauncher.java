@@ -1,4 +1,4 @@
-package com.s8.meta.env.build.cmd;
+package com.s8.meta.env.cmd;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -88,6 +88,7 @@ public class S8CommandLauncher {
 		return Files.exists(path.resolve(pathname));
 	}
 
+	
 
 	public void copyAll(String originPathname, String targetPathname) throws IOException {
 

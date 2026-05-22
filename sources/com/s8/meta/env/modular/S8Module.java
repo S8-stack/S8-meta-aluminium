@@ -82,7 +82,7 @@ public class S8Module {
 	 * @throws IOException
 	 */
 	public Path getStackPath() throws IOException {
-		return S8Env.LOCAL.getStackPath(getMode()).resolve(getTarget());
+		return S8Env.LOCAL.getRootPath(getMode()).resolve(getTarget());
 	}
 
 	/**
@@ -94,7 +94,7 @@ public class S8Module {
 		if (!hasStaticAssets) {
 			throw new IOException("The " + target + " module has no static assets.");
 		}
-		return S8Env.LOCAL.getStackPath(getMode()).resolve(target).resolve(staticAssetsLocalPathname);
+		return S8Env.LOCAL.getRootPath(getMode()).resolve(target).resolve(staticAssetsLocalPathname);
 	}
 
 	/**

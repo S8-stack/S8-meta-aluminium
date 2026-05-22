@@ -1,4 +1,4 @@
-package com.s8.meta.env.build.cmd;
+package com.s8.meta.env.cmd;
 
 
 /**

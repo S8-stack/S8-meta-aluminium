@@ -34,8 +34,7 @@ public class S8ModuleBashGenerator {
 	 */
 	public void generate(String rootPathname, Path path) throws S8BuildException, IOException {
 		
-		moduleBuilder.resolveDependencies();
-
+		
 		StringBuilder bashBuilder = new StringBuilder();
 		
 		
@@ -61,7 +60,7 @@ public class S8ModuleBashGenerator {
 		
 		String primaryTarget = moduleBuilder.targetName;
 		bashBuilder.append("$ROOT/"+primaryTarget+"/classes/"+primaryTarget+".jar");
-		moduleBuilder.forEachDependency((target, _) -> {
+		moduleBuilder.dependencies.forEachModule(target -> {
 			bashBuilder.append(':');
 			bashBuilder.append("$ROOT/"+target+"/classes/"+target+".jar");
 		});

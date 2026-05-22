@@ -8,6 +8,7 @@ import java.util.Properties;
 
 import com.s8.meta.env.build.S8BuildException;
 import com.s8.meta.env.environment.S8Env;
+import com.s8.meta.env.environment.S8Mode;
 
 /**
  * 
@@ -73,7 +74,7 @@ public class S8ModuleBuildProps {
 	/**
 	 * 
 	 * @param moduleName
-	 * @param targetName
+	 * @param target
 	 * @param directDependencies
 	 */
 	public S8ModuleBuildProps() {
@@ -111,15 +112,15 @@ public class S8ModuleBuildProps {
 	}
 	
 
-	public String[] getShallowDependencies() {
+	public String[] getDependencies() {
 		return dependencies;
 	}
 
 
-	public static S8ModuleBuildProps load(String origin, String targetName) throws S8BuildException, IOException {
+	public static S8ModuleBuildProps load(S8Mode mode, String targetName) throws S8BuildException, IOException {
 		
 		
-		String filename = S8Env.LOCAL.getDevRootPath().resolve(targetName).resolve(RELATIVE_FILENAME).toString();
+		String filename = S8Env.LOCAL.getRootPath(mode).resolve(targetName).resolve(RELATIVE_FILENAME).toString();
 		
 		S8ModuleBuildProps config = new S8ModuleBuildProps();
 		
@@ -129,7 +130,7 @@ public class S8ModuleBuildProps {
 		Properties properties = new Properties();
 		
 		if(!new File(filename).exists()) {
-			throw new S8BuildException("Missing property file for target = "+targetName+" ("+filename+"), required by :"+origin);
+			throw new S8BuildException("Missing property file for target = "+targetName+" ("+filename+")");
 		}
 
 		try (FileInputStream fileInputStream = new FileInputStream(filename)){
