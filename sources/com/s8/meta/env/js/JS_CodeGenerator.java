@@ -1,4 +1,4 @@
-package com.s8.meta.env.build.js;
+package com.s8.meta.env.js;
 
 public class JS_CodeGenerator {
 	
