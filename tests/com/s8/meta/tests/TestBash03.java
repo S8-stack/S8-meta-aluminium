@@ -24,7 +24,7 @@ public class TestBash03 {
 		//for(String target : targets) { new S8ModuleBuilder(target).build(); }
 		
 		S8StackBuilder stackBuilder = new S8StackBuilder("AV-app", true);
-		stackBuilder.build();
+		//stackBuilder.build();
 		stackBuilder.getRootModuleBuilder().getBash().generate(Path.of("/Users/pc/qx/s8/exec.sh"));
 	}
 
