@@ -59,6 +59,13 @@ public class S8StackBuilder {
 			}			
 		}
 	}
+
+
+
+
+	public S8ModuleBuilder getRootModuleBuilder() {
+		return rootModuleBuilder;
+	}
 	
 	
 
