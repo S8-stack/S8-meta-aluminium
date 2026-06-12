@@ -1,15 +1,17 @@
 package com.s8.meta.env.environment;
 
+import java.io.IOException;
+
 public enum S8Mode {
 
-	UNDEFINED("undefined") {
+	UNDEFINED("undefined", 0x22) {
 		@Override
 		public boolean isJar() {
 			return false;
 		}
 	},
 	
-	DEV("dev") {
+	DEV("dev", 0x32) {
 		@Override
 		public boolean isJar() {
 			return false;
@@ -17,7 +19,7 @@ public enum S8Mode {
 	},
 	
 	
-	PROD("prod") {
+	PROD("prod", 0x64) {
 		@Override
 		public boolean isJar() {
 			return true;
@@ -27,11 +29,31 @@ public enum S8Mode {
 	public abstract boolean isJar();
 	
 	
+	
 	public final String key;
 	
+	public final int code;
 	
-	private S8Mode(String key) {
+	private S8Mode(String key, int code) {
 		this.key = key;
+		this.code = code;
+	}
+	
+	
+	
+	/**
+	 * 
+	 * @param code
+	 * @return
+	 * @throws IOException
+	 */
+	public static S8Mode fromCode(int code) throws IOException {
+		switch(code) {
+		case 0x22 : return UNDEFINED;
+		case 0x32 : return DEV;
+		case 0x64 : return PROD;
+		default : throw new IOException("Unsupported mode code : " + code);
+		}
 	}
 
 	
