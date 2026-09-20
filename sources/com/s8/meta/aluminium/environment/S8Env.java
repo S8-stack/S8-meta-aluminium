@@ -1,9 +1,11 @@
-package com.s8.meta.env.environment;
+package com.s8.meta.aluminium.environment;
 
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Properties;
+
+import com.s8.api.meta.S8Mode;
 
 
 /**

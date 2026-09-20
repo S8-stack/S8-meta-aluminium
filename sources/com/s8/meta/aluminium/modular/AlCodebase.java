@@ -1,13 +1,16 @@
-package com.s8.meta.env.modular;
+package com.s8.meta.aluminium.modular;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+
+import com.s8.api.meta.S8Codebase;
 
 
 /**
  * 
  */
-public class S8Codebase {
+public class AlCodebase implements S8Codebase {
 
 
 	/**
@@ -28,12 +31,12 @@ public class S8Codebase {
 	private List<Class<?>> repoClasses;
 	
 
-	public S8Codebase() {
+	public AlCodebase() {
 		super();
 	}
 	
 	
-	public S8Codebase(Class<?>[] rowClasses, Class<?>[] spaceClasses, Class<?>[] repoClasses) {
+	public AlCodebase(Class<?>[] rowClasses, Class<?>[] spaceClasses, Class<?>[] repoClasses) {
 		
 		if(rowClasses != null) { 
 			this.rowClasses = new ArrayList<>(); 
@@ -104,21 +107,22 @@ public class S8Codebase {
 	 * 
 	 * @param additional
 	 */
+	@Override
 	public void merge(S8Codebase additional) {
 		
-		if(additional.rowClasses != null) {
+		if(additional.hasRowClasses()) {
 			if(rowClasses == null) { rowClasses = new ArrayList<>(); }
-			for(Class<?> objectClass : additional.rowClasses) { this.rowClasses.add(objectClass); }
+			additional.forEachRowClass(c -> this.rowClasses.add(c));
 		}
 		
-		if(additional.spaceClasses != null) {
+		if(additional.hasSpaceClasses()) {
 			if(spaceClasses == null) { spaceClasses = new ArrayList<>(); }
-			for(Class<?> objectClass : additional.spaceClasses) { this.spaceClasses.add(objectClass); }
+			additional.forEachSpaceClass(c -> this.spaceClasses.add(c));
 		}
 		
-		if(additional.repoClasses != null) {
+		if(additional.hasRepoClasses()) {
 			if(repoClasses == null) { repoClasses = new ArrayList<>(); }
-			for(Class<?> objectClass : additional.repoClasses) { this.repoClasses.add(objectClass); }
+			additional.forEachRepoClass(c -> this.repoClasses.add(c));
 		}
 	}
 	
@@ -129,6 +133,7 @@ public class S8Codebase {
 	 * 
 	 * @return
 	 */
+	@Override
 	public Class<?>[] getRowClasses() {
 		return rowClasses != null ? rowClasses.toArray(n -> new Class<?>[n]) : new Class<?>[0];
 	}
@@ -139,6 +144,7 @@ public class S8Codebase {
 	 * 
 	 * @return
 	 */
+	@Override
 	public Class<?>[] getSpaceClasses() {
 		return spaceClasses != null ? spaceClasses.toArray(n -> new Class<?>[n]) : new Class<?>[0];
 	}
@@ -148,8 +154,47 @@ public class S8Codebase {
 	 * 
 	 * @return
 	 */
+	@Override
 	public Class<?>[] getRepoClasses() {
 		return repoClasses != null ? repoClasses.toArray(n -> new Class<?>[n]) : new Class<?>[0];
 	}
+
+
+	@Override
+	public void forEachRowClass(Consumer<Class<?>> consumer) {
+		if(rowClasses != null) { rowClasses.forEach(consumer); }
+	}
+
+
+	@Override
+	public void forEachSpaceClass(Consumer<Class<?>> consumer) {
+		if(spaceClasses != null) { spaceClasses.forEach(consumer); }
+	}
+
+
+	@Override
+	public void forEachRepoClass(Consumer<Class<?>> consumer) {
+		if(repoClasses != null) { repoClasses.forEach(consumer); }
+	}
+
+
+	@Override
+	public boolean hasRowClasses() {
+		return rowClasses != null;
+	}
+
+
+	@Override
+	public boolean hasSpaceClasses() {
+		return spaceClasses != null;
+	}
+
+
+	@Override
+	public boolean hasRepoClasses() {
+		return repoClasses != null;
+	}
+
+
 	
 }

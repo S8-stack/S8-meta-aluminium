@@ -1,11 +1,11 @@
-package com.s8.meta.env.modular;
+package com.s8.meta.aluminium.modular;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.jar.Manifest;
 
-import com.s8.meta.env.environment.S8Mode;
+import com.s8.api.meta.S8Mode;
 
 class S8Manifest {
 

@@ -1,4 +1,4 @@
-package com.s8.meta.env.modular;
+package com.s8.meta.aluminium.modular;
 
 /**
  * S8 module

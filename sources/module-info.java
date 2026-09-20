@@ -1,17 +1,20 @@
 /**
  * 
  */
-import com.s8.meta.env.S8MetaEnv;
-import com.s8.meta.env.modular.S8ModuleDescriptor;
+import com.s8.api.meta.S8ModuleDescriptor;
+import com.s8.meta.aluminium.S8MetaEnv;
 
 @S8ModuleDescriptor(def = S8MetaEnv.class)
-open module com.s8.meta.env {
+open module com.s8.meta.aluminum {
 	
+	
+	provides com.s8.api.meta.S8ModuleFactory with com.s8.meta.aluminium.modular.AlModuleFactory;
 
-	exports com.s8.meta.env.environment;
-	exports com.s8.meta.env.js;
+	exports com.s8.meta.aluminium.js;
 	
-	exports com.s8.meta.env.modular;
+	exports com.s8.meta.aluminium.modular;
 	
+	
+	requires transitive com.s8.api;
 
 }

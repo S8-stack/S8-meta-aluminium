@@ -1,4 +1,4 @@
-package com.s8.meta.env.js;
+package com.s8.meta.aluminium.js;
 
 public class JS_CodeGenerator {
 	

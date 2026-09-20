@@ -1,4 +1,4 @@
-package com.s8.meta.env.modular;
+package com.s8.meta.aluminium.modular;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -6,21 +6,27 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import com.s8.meta.env.environment.S8Env;
-import com.s8.meta.env.environment.S8Mode;
+import com.s8.api.meta.S8Mode;
+import com.s8.api.meta.S8Module;
+import com.s8.api.meta.S8ModuleParamsSetter;
+import com.s8.api.meta.S8WebAssets;
+import com.s8.api.meta.S8WebSources;
+import com.s8.meta.aluminium.environment.S8Env;
 
 /**
  * 
  */
-public class S8Module {
+public class AlModule implements S8Module {
 
 	public final static String DECLARED_MODULE_FIELD = "MODULE";
 
 	private final Class<?> rootClass;
 
+	
+	/**
+	 * name of the module
+	 */
 	private final String target;
-
-	private final String version;
 
 	private final boolean hasStaticAssets;
 
@@ -30,7 +36,7 @@ public class S8Module {
 
 	private final S8WebAssets webAssets;
 
-	private final S8Codebase codebase;
+	private final AlCodebase codebase;
 
 	private boolean isModeResolved;
 
@@ -45,17 +51,16 @@ public class S8Module {
 	 * @param module
 	 * @throws IOException
 	 */
-	public S8Module(String target, Class<?> rootClass, S8ModuleParamsSetter setter) {
+	public AlModule(String target, Class<?> rootClass, S8ModuleParamsSetter setter) {
 		super();
 
 		this.target = target;
 
 		this.rootClass = rootClass;
 
-		S8ModuleParameters params = new S8ModuleParameters();
+		AlModuleParameters params = new AlModuleParameters();
 		setter.set(params);
 
-		this.version = params.version;
 
 		/* <static-assets> */
 		this.hasStaticAssets = params.hasSvcAssets;
@@ -81,6 +86,7 @@ public class S8Module {
 	 * @return
 	 * @throws IOException
 	 */
+	@Override
 	public Path getStackPath() throws IOException {
 		return S8Env.LOCAL.getRootPath(getMode()).resolve(getTarget());
 	}
@@ -90,6 +96,7 @@ public class S8Module {
 	 * @return
 	 * @throws IOException
 	 */
+	@Override
 	public Path getStaticAssetsLocalPath() throws IOException {
 		if (!hasStaticAssets) {
 			throw new IOException("The " + target + " module has no static assets.");
@@ -102,6 +109,7 @@ public class S8Module {
 	 * @return
 	 * @throws IOException
 	 */
+	@Override
 	public synchronized S8Mode getMode() throws IOException {
 		if (!isModeResolved) {
 
@@ -142,22 +150,17 @@ public class S8Module {
 	 * 
 	 * @return the applicable name for pathname, jar naming, etc.
 	 */
+	@Override
 	public String getTarget() {
 		return target;
 	}
 
-	/**
-	 * 
-	 * @return the module version
-	 */
-	public String getVersion() {
-		return version;
-	}
 
 	/**
 	 * 
 	 * @return true if this module has web sources, false otherwise
 	 */
+	@Override
 	public boolean hasWebSources() {
 		return webSources != null;
 	}
@@ -167,6 +170,7 @@ public class S8Module {
 	 * @return
 	 * @throws IOException
 	 */
+	@Override
 	public S8WebSources getWebSources() throws IOException {
 		if (webSources == null) {
 			throw new IOException("This module has no web sources : " + target);
@@ -178,6 +182,7 @@ public class S8Module {
 	 * 
 	 * @return true if this module has web sources, false otherwise
 	 */
+	@Override
 	public boolean hasWebAssets() {
 		return webAssets != null;
 	}
@@ -187,6 +192,7 @@ public class S8Module {
 	 * @return
 	 * @throws IOException
 	 */
+	@Override
 	public S8WebAssets getWebAssets() throws IOException {
 		if (webAssets == null) {
 			throw new IOException("This module has no web assets : " + target);
@@ -198,11 +204,14 @@ public class S8Module {
 	 * 
 	 * @return
 	 */
+	@Override
 	public boolean hasStaticAssets() {
 		return hasStaticAssets;
 	}
 
-	public S8Codebase getCodebase() {
+	
+	@Override
+	public AlCodebase getCodebase() {
 		return codebase;
 	}
 

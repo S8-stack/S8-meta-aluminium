@@ -1,14 +1,17 @@
-package com.s8.meta.env.modular;
+package com.s8.meta.aluminium.modular;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+
+import com.s8.api.exceptions.S8BuildException;
+import com.s8.api.meta.S8ModuleDescriptor;
 
 
 
 /**
  * 
  */
-public class S8ModuleUtilities {
+public class AlModuleUtilities {
 
 
 
@@ -22,7 +25,7 @@ public class S8ModuleUtilities {
 	 * @throws NoSuchFieldException
 	 * @throws SecurityException
 	 */
-	public static S8Module retrieveS8Counterpart(Module module, boolean isVerbose) throws 
+	public static AlModule retrieveS8Counterpart(Module module, boolean isVerbose) throws 
 	S8ModuleException, 
 	IllegalArgumentException,
 	IllegalAccessException, 
@@ -38,23 +41,23 @@ public class S8ModuleUtilities {
 				throw new S8ModuleException(module, "[S8META] no valid class in S8 Module descriptor for : "+module);
 			}
 
-			Field field = baseClass.getDeclaredField(S8Module.DECLARED_MODULE_FIELD);
+			Field field = baseClass.getDeclaredField(AlModule.DECLARED_MODULE_FIELD);
 			if(field == null) {
-				throw new S8ModuleException(module, "[S8META] Missing a module object called <"+S8Module.DECLARED_MODULE_FIELD 
+				throw new S8ModuleException(module, "[S8META] Missing a module object called <"+AlModule.DECLARED_MODULE_FIELD 
 						+ "> for module : " +module + ", in baseClass : " + baseClass);
 			}
 			int fieldModifiers = field.getModifiers();
 			if(!Modifier.isStatic(fieldModifiers)) {
-				throw new S8ModuleException(module, "[S8META] Module <"+S8Module.DECLARED_MODULE_FIELD 
+				throw new S8ModuleException(module, "[S8META] Module <"+AlModule.DECLARED_MODULE_FIELD 
 						+ "> must be static, for module : " +module + ", in baseClass : " + baseClass);
 			}
 
 			if(!Modifier.isFinal(fieldModifiers)) {
-				throw new S8ModuleException(module, "[S8META] Module <"+S8Module.DECLARED_MODULE_FIELD 
+				throw new S8ModuleException(module, "[S8META] Module <"+AlModule.DECLARED_MODULE_FIELD 
 						+ "> must be final, for module : " +module + ", in baseClass : " + baseClass);
 			}
 
-			S8Module s8Module = (S8Module) field.get(null);
+			AlModule s8Module = (AlModule) field.get(null);
 
 			return s8Module;
 		}
