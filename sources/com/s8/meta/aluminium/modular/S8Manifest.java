@@ -5,7 +5,7 @@ import java.io.InputStream;
 import java.net.URL;
 import java.util.jar.Manifest;
 
-import com.s8.api.meta.S8Mode;
+import com.s8.tools.env.S8Mode;
 
 class S8Manifest {
 

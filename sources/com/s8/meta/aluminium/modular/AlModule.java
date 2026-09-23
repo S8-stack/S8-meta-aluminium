@@ -6,12 +6,12 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import com.s8.api.meta.S8Mode;
 import com.s8.api.meta.S8Module;
 import com.s8.api.meta.S8ModuleParamsSetter;
 import com.s8.api.meta.S8WebAssets;
 import com.s8.api.meta.S8WebSources;
-import com.s8.meta.aluminium.environment.S8Env;
+import com.s8.tools.env.S8Env;
+import com.s8.tools.env.S8Mode;
 
 /**
  * 
@@ -67,7 +67,7 @@ public class AlModule implements S8Module {
 		this.staticAssetsLocalPathname = params.svcAssetsLocalPathname;
 		/* </static-assets> */
 
-		webSources = params.hasWebSources ? new S8WebSources(this, params.isWebSourcesLoadingDisplayed) : null;
+		webSources = params.hasWebSources ? new AlWebSources(this, params.isWebSourcesLoadingDisplayed) : null;
 
 		webAssets = params.webAssetsRootPathname != null
 				? new S8WebAssets(Path.of(params.webAssetsRootPathname), params.isWebSourcesLoadingDisplayed)
@@ -109,7 +109,6 @@ public class AlModule implements S8Module {
 	 * @return
 	 * @throws IOException
 	 */
-	@Override
 	public synchronized S8Mode getMode() throws IOException {
 		if (!isModeResolved) {
 

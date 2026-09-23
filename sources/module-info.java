@@ -18,5 +18,6 @@ open module com.s8.meta.aluminium {
 	
 	
 	requires transitive com.s8.api;
+	requires transitive com.s8.tools;
 
 }
