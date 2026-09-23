@@ -11,9 +11,8 @@ open module com.s8.meta.aluminium {
 	provides com.s8.api.meta.S8ModuleFactory with com.s8.meta.aluminium.modular.AlModuleFactory;
 
 
-	exports com.s8.meta.aluminium.environment;
+	exports com.s8.meta.aluminium;
 	exports com.s8.meta.aluminium.js;
-	
 	exports com.s8.meta.aluminium.modular;
 	
 	
