@@ -1,18 +1,23 @@
 package com.s8.meta.aluminium.modular;
 
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Properties;
 
 import com.s8.api.meta.S8Grade;
 import com.s8.api.meta.S8Module;
 import com.s8.api.meta.S8ModuleParamsSetter;
 import com.s8.api.meta.S8WebAssets;
 import com.s8.api.meta.S8WebSources;
+import com.s8.tools.env.Mode;
 import com.s8.tools.env.S8Env;
-import com.s8.tools.env.S8State;
+import com.s8.tools.props.CodebaseS8ModuleProperties;
+import com.s8.tools.props.StackS8ModuleProperties;
 
 /**
  * 
@@ -41,7 +46,9 @@ public class AlModule implements S8Module {
 
 	private boolean isModeResolved;
 
-	private S8State mode;
+	private Mode mode;
+	
+	private S8Grade grade;
 
 	// private final S8Manifest manifest;
 
@@ -76,7 +83,7 @@ public class AlModule implements S8Module {
 
 		codebase = params.codebase;
 
-		S8Env.LOCAL.getDevRootPath();
+		S8Env.LOCAL.getCodebaseRootPath();
 
 		// dependencies = new S8Dependencies(module);
 
@@ -89,7 +96,7 @@ public class AlModule implements S8Module {
 	 */
 	@Override
 	public Path getStackPath() throws IOException {
-		return S8Env.LOCAL.getRootPath(getState()).resolve(getTarget());
+		return S8Env.LOCAL.getRootPath(getMode()).resolve(getTarget());
 	}
 
 	/**
@@ -102,7 +109,7 @@ public class AlModule implements S8Module {
 		if (!hasStaticAssets) {
 			throw new IOException("The " + target + " module has no static assets.");
 		}
-		return S8Env.LOCAL.getRootPath(getState()).resolve(target).resolve(staticAssetsLocalPathname);
+		return S8Env.LOCAL.getRootPath(getMode()).resolve(target).resolve(staticAssetsLocalPathname);
 	}
 
 	/**
@@ -110,7 +117,7 @@ public class AlModule implements S8Module {
 	 * @return
 	 * @throws IOException
 	 */
-	public synchronized S8State getState() throws IOException {
+	public synchronized Mode getMode() throws IOException {
 		if (!isModeResolved) {
 
 			// Get the physical location (JAR or directory)
@@ -127,10 +134,10 @@ public class AlModule implements S8Module {
 			try {
 				Path path = Paths.get(location.toURI());
 
-				if (path.startsWith(S8Env.LOCAL.getProdRootPath())) {
-					mode = S8State.STACK;
-				} else if (path.startsWith(S8Env.LOCAL.getDevRootPath())) {
-					mode = S8State.CODEBASE;
+				if (path.startsWith(S8Env.LOCAL.getStackRootPath())) {
+					mode = Mode.STACK;
+				} else if (path.startsWith(S8Env.LOCAL.getCodebaseRootPath())) {
+					mode = Mode.CODEBASE;
 				} else {
 					throw new IOException("The " + target + " module location cannot be discovered.");
 				}
@@ -214,11 +221,52 @@ public class AlModule implements S8Module {
 	public AlCodebase getCodebase() {
 		return codebase;
 	}
+	
+	
+	public final static String GRADE_KEY = "grade";
 
 	@Override
 	public S8Grade getGrade() {
-		// TODO Auto-generated method stub
-		return null;
+		if(grade == null) {
+			Properties properties = getProperties();
+			grade = S8Grade.read(properties.getProperty(GRADE_KEY));
+		}
+		return grade; 
+	}
+	
+	
+	private Properties getProperties() {
+		Properties properties = new Properties();
+		try {
+			Mode mode = getMode();
+			if(mode == Mode.CODEBASE) {
+				//CodebaseS8ModuleProperties properties = CodebaseS8ModuleProperties.load(target);
+				Path path = S8Env.LOCAL.getCodebaseRootPath().resolve(target).resolve(CodebaseS8ModuleProperties.RELATIVE_FILENAME);
+				loadProperties(path, properties);
+			}
+			else if(mode == Mode.STACK) {
+				//CodebaseS8ModuleProperties properties = CodebaseS8ModuleProperties.load(target);
+				Path path = S8Env.LOCAL.getStackRootPath().resolve(target).resolve(StackS8ModuleProperties.RELATIVE_FILENAME);
+				loadProperties(path, properties);
+			}
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
+		return properties;
+	}
+	
+	
+	private static void loadProperties(Path path, Properties properties) {
+		if(Files.exists(path)) {
+			String filename = path.toString();
+
+			try (FileInputStream fileInputStream = new FileInputStream(filename)){
+				properties.load(fileInputStream);
+
+			} catch (IOException ex) {
+				System.out.println(ex.getMessage());
+			}
+		}
 	}
 
 }
