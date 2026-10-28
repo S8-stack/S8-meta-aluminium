@@ -6,12 +6,13 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+import com.s8.api.meta.S8Grade;
 import com.s8.api.meta.S8Module;
 import com.s8.api.meta.S8ModuleParamsSetter;
 import com.s8.api.meta.S8WebAssets;
 import com.s8.api.meta.S8WebSources;
 import com.s8.tools.env.S8Env;
-import com.s8.tools.env.S8Mode;
+import com.s8.tools.env.S8State;
 
 /**
  * 
@@ -40,7 +41,7 @@ public class AlModule implements S8Module {
 
 	private boolean isModeResolved;
 
-	private S8Mode mode;
+	private S8State mode;
 
 	// private final S8Manifest manifest;
 
@@ -88,7 +89,7 @@ public class AlModule implements S8Module {
 	 */
 	@Override
 	public Path getStackPath() throws IOException {
-		return S8Env.LOCAL.getRootPath(getMode()).resolve(getTarget());
+		return S8Env.LOCAL.getRootPath(getState()).resolve(getTarget());
 	}
 
 	/**
@@ -101,7 +102,7 @@ public class AlModule implements S8Module {
 		if (!hasStaticAssets) {
 			throw new IOException("The " + target + " module has no static assets.");
 		}
-		return S8Env.LOCAL.getRootPath(getMode()).resolve(target).resolve(staticAssetsLocalPathname);
+		return S8Env.LOCAL.getRootPath(getState()).resolve(target).resolve(staticAssetsLocalPathname);
 	}
 
 	/**
@@ -109,7 +110,7 @@ public class AlModule implements S8Module {
 	 * @return
 	 * @throws IOException
 	 */
-	public synchronized S8Mode getMode() throws IOException {
+	public synchronized S8State getState() throws IOException {
 		if (!isModeResolved) {
 
 			// Get the physical location (JAR or directory)
@@ -127,9 +128,9 @@ public class AlModule implements S8Module {
 				Path path = Paths.get(location.toURI());
 
 				if (path.startsWith(S8Env.LOCAL.getProdRootPath())) {
-					mode = S8Mode.PROD;
+					mode = S8State.STACK;
 				} else if (path.startsWith(S8Env.LOCAL.getDevRootPath())) {
-					mode = S8Mode.DEV;
+					mode = S8State.CODEBASE;
 				} else {
 					throw new IOException("The " + target + " module location cannot be discovered.");
 				}
@@ -212,6 +213,12 @@ public class AlModule implements S8Module {
 	@Override
 	public AlCodebase getCodebase() {
 		return codebase;
+	}
+
+	@Override
+	public S8Grade getGrade() {
+		// TODO Auto-generated method stub
+		return null;
 	}
 
 }

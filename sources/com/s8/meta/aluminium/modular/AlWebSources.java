@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 import com.s8.api.meta.S8WebSources;
-import com.s8.tools.env.S8Mode;
+import com.s8.tools.env.S8State;
 
 /**
  * 
@@ -42,12 +42,12 @@ public class AlWebSources implements S8WebSources {
 	 * @throws IOException 
 	 */
 	public Path getLocalPath() throws IOException {
-		S8Mode mode = module.getMode();
+		S8State mode = module.getState();
 		switch(mode) {
 		
-		case DEV : return module.getStackPath().resolve(LOCAL_PATHNAME_DEV);
+		case CODEBASE : return module.getStackPath().resolve(LOCAL_PATHNAME_DEV);
 		
-		case PROD : return module.getStackPath().resolve(LOCAL_PATHNAME_PROD);
+		case STACK : return module.getStackPath().resolve(LOCAL_PATHNAME_PROD);
 		
 		default : throw new IOException("Cannot process mode : "+mode);
 		} 

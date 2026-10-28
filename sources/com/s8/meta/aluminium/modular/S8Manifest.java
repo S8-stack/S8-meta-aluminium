@@ -5,7 +5,7 @@ import java.io.InputStream;
 import java.net.URL;
 import java.util.jar.Manifest;
 
-import com.s8.tools.env.S8Mode;
+import com.s8.tools.env.S8State;
 
 class S8Manifest {
 
@@ -14,7 +14,7 @@ class S8Manifest {
 	
 	private boolean isLoaded = false;
 
-	private S8Mode mode;
+	private S8State mode;
 	
 	
 	public S8Manifest(Module module) {
@@ -28,7 +28,7 @@ class S8Manifest {
 	 * 
 	 * @return
 	 */
-	public S8Mode getMode() {
+	public S8State getMode() {
 		load();
 		return mode;
 	}
@@ -51,21 +51,21 @@ class S8Manifest {
 
 						String modeTag = manifest.getMainAttributes().getValue("Build-Mode");
 
-						mode = modeTag != null ? S8Mode.parse(modeTag) : S8Mode.DEV;
+						mode = modeTag != null ? S8State.parse(modeTag) : S8State.CODEBASE;
 
 					} catch (IOException e) {
 						e.printStackTrace();
-						mode = S8Mode.UNDEFINED;
+						mode = S8State.UNDEFINED;
 					}
 				}
 				else {
 
 					/* by default, assume dev mode */
-					mode = S8Mode.DEV;
+					mode = S8State.CODEBASE;
 				}
 			}
 			else {
-				mode = S8Mode.UNDEFINED;
+				mode = S8State.UNDEFINED;
 			}
 
 
