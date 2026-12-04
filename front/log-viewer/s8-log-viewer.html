@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S8 Log</title>
+<!--
+	S8 Log viewer: reads the JSONL buckets written by com.s8.meta.aluminium.log.v2.S8JsonLog.
+	No server: open this file in a browser, then pick the log folder (default: ~/.s8/logs).
+
+	- Chrome / Edge: "Open log folder" (File System Access API) keeps following the files live.
+	- Other browsers: "Load files" or drag & drop the bucket-*.jsonl files (snapshot).
+-->
+<style>
+:root {
+	--bg: #f6f7f9;
+	--surface: #ffffff;
+	--surface-2: #f0f2f5;
+	--border: #e2e5ea;
+	--text: #1d2127;
+	--text-2: #5b6470;
+	--text-3: #8a919c;
+	--focus: #4c8dff;
+	--shadow: 0 1px 2px rgba(16, 24, 40, .05);
+
+	--TRACE: #8A8F98;
+	--DEBUG: #4C8DFF;
+	--INFO: #2BB3A3;
+	--SUCCESS: #3CB371;
+	--WARNING: #F0A020;
+	--ERROR: #E5484D;
+	--FATAL: #C0369E;
+
+	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #111317;
+		--surface: #191c21;
+		--surface-2: #22262d;
+		--border: #2c3139;
+		--text: #e6e8eb;
+		--text-2: #a3abb6;
+		--text-3: #737b86;
+		--shadow: none;
+	}
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+	background: var(--bg);
+	color: var(--text);
+	font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- top bars ---------- */
+.top {
+	position: sticky; top: 0; z-index: 10;
+	background: color-mix(in srgb, var(--bg) 88%, transparent);
+	backdrop-filter: blur(8px);
+	border-bottom: 1px solid var(--border);
+}
+.bar {
+	display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+	max-width: 1100px; margin: 0 auto; padding: 10px 16px;
+}
+.bar + .bar { padding-top: 0; }
+.brand { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.brand svg { width: 20px; height: 20px; color: var(--INFO); }
+.source { color: var(--text-2); font-size: 13px; }
+.btn {
+	display: inline-flex; align-items: center; gap: 6px;
+	height: 32px; padding: 0 12px;
+	border: 1px solid var(--border); border-radius: 8px;
+	background: var(--surface); cursor: pointer;
+}
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn.primary:hover { opacity: .9; }
+.btn svg { width: 16px; height: 16px; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; cursor: pointer; user-select: none; }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.live.on .dot { background: var(--SUCCESS); box-shadow: 0 0 0 3px color-mix(in srgb, var(--SUCCESS) 25%, transparent); }
+
+.field { display: flex; align-items: center; gap: 6px; }
+.field > span { color: var(--text-3); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.field input, .field select {
+	height: 32px; padding: 0 8px;
+	border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+}
+.field input[type="text"] { width: 170px; }
+.field input[type="datetime-local"] { width: 190px; }
+
+.levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+	display: inline-flex; align-items: center; gap: 5px;
+	height: 28px; padding: 0 10px 0 7px;
+	border: 1px solid var(--border); border-radius: 999px;
+	background: var(--surface); cursor: pointer; font-size: 12.5px; color: var(--text-2);
+}
+.chip svg { width: 15px; height: 15px; color: var(--c); }
+.chip .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] {
+	border-color: color-mix(in srgb, var(--c) 55%, var(--border));
+	background: color-mix(in srgb, var(--c) 12%, var(--surface));
+	color: var(--text);
+}
+.chip[aria-pressed="false"] { opacity: .55; }
+.reset { margin-left: auto; }
+
+/* ---------- list ---------- */
+main { max-width: 1100px; margin: 0 auto; padding: 14px 16px 60px; }
+.status { color: var(--text-2); font-size: 13px; margin: 0 0 10px; display: flex; gap: 12px; flex-wrap: wrap; }
+.status b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.entry {
+	--c: var(--INFO);
+	display: grid; grid-template-columns: 34px 1fr; gap: 12px;
+	padding: 12px 14px; margin-bottom: 8px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-left: 4px solid var(--c);
+	border-radius: 10px;
+	box-shadow: var(--shadow);
+}
+.entry.ERROR { background: color-mix(in srgb, var(--ERROR) 5%, var(--surface)); }
+.entry.FATAL { background: color-mix(in srgb, var(--FATAL) 11%, var(--surface)); border-color: color-mix(in srgb, var(--FATAL) 35%, var(--border)); border-left-color: var(--FATAL); }
+.entry .icon {
+	width: 34px; height: 34px; border-radius: 50%;
+	display: grid; place-items: center;
+	color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent);
+}
+.entry .icon svg { width: 19px; height: 19px; }
+.entry .head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.entry .title { margin: 0; font-size: 15px; font-weight: 620; overflow-wrap: anywhere; }
+.entry .badge {
+	font-size: 11px; font-weight: 650; letter-spacing: .05em;
+	color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+	padding: 0 6px; border-radius: 5px;
+}
+.entry time { margin-left: auto; color: var(--text-3); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.entry .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+.entry .meta button {
+	border: 0; padding: 0; background: none; cursor: pointer; color: inherit;
+	display: inline-flex; align-items: center; gap: 4px;
+}
+.entry .meta button:hover { color: var(--text); text-decoration: underline; }
+.entry .meta svg { width: 13px; height: 13px; color: var(--text-3); }
+.entry .msg {
+	margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere;
+	font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: var(--text);
+}
+.entry .msg.clamped { max-height: calc(1.5em * 8); overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.entry .more { margin-top: 4px; border: 0; background: none; padding: 0; color: var(--focus); cursor: pointer; font-size: 12.5px; }
+
+.empty { text-align: center; color: var(--text-2); padding: 70px 20px; }
+.empty h2 { color: var(--text); font-size: 18px; margin: 0 0 6px; }
+.empty code { font-family: var(--mono); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.empty .btn { margin-top: 16px; }
+#sentinel { height: 1px; }
+.load-more { display: block; margin: 10px auto; }
+body.dragging main { outline: 2px dashed var(--focus); outline-offset: -8px; border-radius: 12px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="top">
+	<div class="bar">
+		<div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg>S8 Log <span class="source" id="source">no source</span></div>
+		<span class="live hidden" id="live" role="switch" aria-checked="true" tabindex="0"><span class="dot"></span><span id="liveLabel">Live</span></span>
+		<button class="btn hidden" id="reconnect" type="button">Reconnect</button>
+		<button class="btn primary" id="openFolder" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open log folder</button>
+		<label class="btn" id="loadFilesLabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Load files<input type="file" id="loadFiles" multiple accept=".jsonl,.json,.log,.txt" hidden></label>
+	</div>
+	<div class="bar" id="filters">
+		<label class="field"><span>Time</span>
+			<select id="range">
+				<option value="all">All time</option>
+				<option value="900000">Last 15 min</option>
+				<option value="3600000">Last hour</option>
+				<option value="86400000">Last 24 h</option>
+				<option value="604800000">Last 7 days</option>
+				<option value="custom">Custom</option>
+			</select>
+		</label>
+		<label class="field"><span>From</span><input type="datetime-local" id="from" step="1"></label>
+		<label class="field"><span>To</span><input type="datetime-local" id="to" step="1"></label>
+		<label class="field"><span>Event</span><input type="text" id="event" list="eventList" placeholder="contains…" autocomplete="off"></label>
+		<datalist id="eventList"></datalist>
+		<label class="field"><span>User</span><select id="user"><option value="*">All users</option></select></label>
+	</div>
+	<div class="bar">
+		<div class="levels" id="levels" aria-label="Levels"></div>
+		<button class="btn reset" id="reset" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset filters</button>
+	</div>
+</div>
+
+<main>
+	<p class="status hidden" id="status"></p>
+	<div id="list"></div>
+	<button class="btn load-more hidden" id="loadMore" type="button">Show more</button>
+	<div id="sentinel"></div>
+	<div class="empty" id="empty">
+		<h2>No log loaded</h2>
+		<div>Open the S8 log folder, by default <code>~/.s8/logs</code> (or <code>-Ds8.log.dir</code>).</div>
+		<div>You can also drop <code>bucket-*.jsonl</code> files on this page.</div>
+	</div>
+</main>
+
+<template id="entryTpl">
+	<article class="entry">
+		<div class="icon"></div>
+		<div class="content">
+			<div class="head"><h3 class="title"></h3><span class="badge"></span><time></time></div>
+			<div class="meta"></div>
+			<pre class="msg"></pre>
+		</div>
+	</article>
+</template>
+
+<script>
+"use strict";
+(() => {
+
+/* ===================== levels ===================== */
+
+const SVG = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+const LEVELS = [
+	{ id: "TRACE",   label: "Trace",   icon: SVG('<polyline points="3 12 7 12 10 5 14 19 17 12 21 12"/>') },
+	{ id: "DEBUG",   label: "Debug",   icon: SVG('<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M8 11H4M8 16H4M16 11h4M16 16h4M9.5 3.5 11 6M14.5 3.5 13 6"/>') },
+	{ id: "INFO",    label: "Info",    icon: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>') },
+	{ id: "SUCCESS", label: "Success", icon: SVG('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.8"/>') },
+	{ id: "WARNING", label: "Warning", icon: SVG('<path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/>') },
+	{ id: "ERROR",   label: "Error",   icon: SVG('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>') },
+	{ id: "FATAL",   label: "Fatal",   icon: SVG('<path d="M8.2 3h7.6L21 8.2v7.6L15.8 21H8.2L3 15.8V8.2z"/><path d="M12 8v5M12 16h.01"/>') },
+];
+const LEVEL_BY_ID = Object.fromEntries(LEVELS.map(l => [l.id, l]));
+/* names used by the S8Log interface, mapped to S8LogEntryLevel */
+const LEVEL_ALIASES = { EXCEPTION: "ERROR", WARN: "WARNING" };
+
+const ICON_CLASS = SVG('<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>');
+const ICON_USER = SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>');
+
+const NO_USER = "\u0000none";
+const PAGE_SIZE = 300;
+const POLL_MS = 2000;
+const BUCKET_NAME = /^bucket-\d+\.jsonl$/;
+
+
+/* ===================== state ===================== */
+
+/** all events, ascending by time; each: {t, level, issuer, event, message, user, key} */
+let events = [];
+/** per-file cache: name -> {size, lastModified, offset, head, rest, events[]} */
+const files = new Map();
+let badLines = 0;
+
+let dirHandle = null;
+let isLive = true;
+let pollTimer = null;
+let polling = false;
+
+let filtered = [];
+let shown = 0;
+
+const filters = {
+	range: "all", from: null, to: null,
+	levels: new Set(LEVELS.map(l => l.id)),
+	event: "", user: "*",
+};
+
+const $ = (id) => document.getElementById(id);
+
+
+/* ===================== parsing ===================== */
+
+function parseLine(line) {
+	if (!line) { return null; }
+	try {
+		const o = JSON.parse(line);
+		let level = String(o.level || "INFO").toUpperCase();
+		level = LEVEL_ALIASES[level] || level;
+		if (!LEVEL_BY_ID[level]) { level = "INFO"; }
+		return {
+			t: Number(o.t) || 0,
+			level,
+			issuer: o.issuer || "",
+			event: o.event || "",
+			message: o.message || "",
+			user: o.user || "",
+		};
+	}
+	catch (e) {
+		badLines++;
+		return null;
+	}
+}
+
+/** parse complete lines of text; returns [events, rest] where rest is a trailing partial line */
+function parseChunk(text) {
+	const out = [];
+	const last = text.lastIndexOf("\n");
+	const complete = last < 0 ? "" : text.slice(0, last);
+	const rest = last < 0 ? text : text.slice(last + 1);
+	for (const line of complete.split("\n")) {
+		const ev = parseLine(line.trim());
+		if (ev) { out.push(ev); }
+	}
+	return [out, rest];
+}
+
+const HEAD_BYTES = 256;
+
+/**
+ * Read a bucket file, incrementally when it only grew since the last read.
+ * A bucket that was truncated (the log moved on to it again) is read from scratch.
+ * @returns {boolean} true if new data was read
+ */
+async function readFile(name, file, forceFull) {
+	const cached = files.get(name);
+	if (!forceFull && cached && cached.size === file.size && cached.lastModified === file.lastModified) {
+		return false;
+	}
+	const head = await file.slice(0, HEAD_BYTES).text();
+	const canAppend = !forceFull && cached && file.size >= cached.size && head.startsWith(cached.head.slice(0, Math.min(cached.head.length, head.length)));
+
+	if (canAppend) {
+		const text = cached.rest + await file.slice(cached.offset).text();
+		const [added, rest] = parseChunk(text);
+		cached.events.push(...added);
+		cached.rest = rest;
+		cached.offset = file.size;
+		cached.size = file.size;
+		cached.lastModified = file.lastModified;
+		cached.head = head;
+		return added.length > 0 ? { added } : false;
+	}
+
+	const [evs, rest] = parseChunk(await file.text());
+	files.set(name, { size: file.size, lastModified: file.lastModified, offset: file.size, head, rest, events: evs });
+	return { full: true };
+}
+
+function rebuild() {
+	/*
+	 * Buckets in writing order (by their first event), lines in file order, then a
+	 * stable sort by time: events issued within the same millisecond keep the order
+	 * in which they were written.
+	 */
+	const ordered = [...files.values()]
+		.filter(f => f.events.length)
+		.sort((a, b) => a.events[0].t - b.events[0].t);
+	const all = [];
+	for (const f of ordered) { for (const e of f.events) { all.push(e); } }
+	all.sort((a, b) => a.t - b.t);
+	events = all;
+}
+
+/** apply the results of a round of file reads */
+function integrate(results) {
+	if (results.some(r => r && r.full)) {
+		rebuild();
+		return true;
+	}
+	let changed = false;
+	for (const r of results) {
+		if (r && r.added) {
+			for (const e of r.added) {
+				if (events.length && e.t < events[events.length - 1].t) {
+					events.push(e);
+					changed = "sort";
+				}
+				else {
+					events.push(e);
+					if (!changed) { changed = true; }
+				}
+			}
+		}
+	}
+	if (changed === "sort") { events.sort((a, b) => a.t - b.t); }
+	return !!changed;
+}
+
+
+/* ===================== sources ===================== */
+
+const hasFsAccess = "showDirectoryPicker" in window;
+
+async function openFolder() {
+	try {
+		const handle = await window.showDirectoryPicker({ id: "s8-log", mode: "read" });
+		await useFolder(handle);
+		storeHandle(handle);
+	}
+	catch (e) {
+		if (e.name !== "AbortError") { console.error(e); }
+	}
+}
+
+async function useFolder(handle) {
+	dirHandle = handle;
+	files.clear();
+	events = [];
+	badLines = 0;
+	$("source").textContent = "· " + handle.name;
+	$("reconnect").classList.add("hidden");
+	$("live").classList.remove("hidden");
+	await poll(true);
+	schedulePoll();
+}
+
+async function poll(forceFull) {
+	if (!dirHandle || polling) { return; }
+	polling = true;
+	try {
+		const seen = new Set();
+		const results = [];
+		for await (const [name, entry] of dirHandle.entries()) {
+			if (entry.kind !== "file" || !BUCKET_NAME.test(name)) { continue; }
+			seen.add(name);
+			results.push(await readFile(name, await entry.getFile(), forceFull));
+		}
+		let removed = false;
+		for (const name of [...files.keys()]) {
+			if (!seen.has(name)) { files.delete(name); removed = true; }
+		}
+		if (removed) { results.push({ full: true }); }
+		if (integrate(results) || forceFull) { onDataChanged(); }
+	}
+	catch (e) {
+		console.error(e);
+		$("source").textContent = "· " + dirHandle.name + " (access lost)";
+		stopPoll();
+	}
+	finally {
+		polling = false;
+	}
+}
+
+function schedulePoll() {
+	stopPoll();
+	if (isLive && dirHandle) { pollTimer = setInterval(() => poll(false), POLL_MS); }
+}
+function stopPoll() {
+	if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+function setLive(on) {
+	isLive = on;
+	const el = $("live");
+	el.classList.toggle("on", on);
+	el.setAttribute("aria-checked", String(on));
+	$("liveLabel").textContent = on ? "Live" : "Paused";
+	schedulePoll();
+	if (on) { poll(false); }
+}
+
+/** Snapshot load (any browser): files from the picker or a drop */
+async function loadFileList(list) {
+	const picked = [...list].filter(f => /\.(jsonl|json|log|txt)$/i.test(f.name));
+	if (!picked.length) { return; }
+	stopPoll();
+	dirHandle = null;
+	files.clear();
+	badLines = 0;
+	for (const f of picked) { await readFile(f.name, f, true); }
+	rebuild();
+	$("source").textContent = "· " + (picked.length === 1 ? picked[0].name : picked.length + " files") + " (snapshot)";
+	$("live").classList.add("hidden");
+	onDataChanged();
+}
+
+/** Programmatic load: [{name, text}] */
+function loadTexts(list) {
+	stopPoll();
+	dirHandle = null;
+	files.clear();
+	badLines = 0;
+	for (const { name, text } of list) {
+		const [evs, rest] = parseChunk(text.endsWith("\n") ? text : text + "\n");
+		files.set(name, { size: text.length, lastModified: 0, offset: text.length, head: "", rest, events: evs });
+	}
+	rebuild();
+	$("source").textContent = "· " + list.length + " file(s)";
+	onDataChanged();
+}
+
+/* remember the folder between visits (Chrome / Edge) */
+function idb() {
+	return new Promise((resolve, reject) => {
+		const req = indexedDB.open("s8-log-viewer", 1);
+		req.onupgradeneeded = () => req.result.createObjectStore("kv");
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+async function storeHandle(handle) {
+	try {
+		const db = await idb();
+		db.transaction("kv", "readwrite").objectStore("kv").put(handle, "dir");
+	}
+	catch (e) { /* not essential */ }
+}
+async function restoreHandle() {
+	try {
+		const db = await idb();
+		const handle = await new Promise((resolve) => {
+			const req = db.transaction("kv").objectStore("kv").get("dir");
+			req.onsuccess = () => resolve(req.result || null);
+			req.onerror = () => resolve(null);
+		});
+		if (!handle) { return; }
+		if (await handle.queryPermission({ mode: "read" }) === "granted") {
+			await useFolder(handle);
+		}
+		else {
+			const btn = $("reconnect");
+			btn.textContent = "Reconnect “" + handle.name + "”";
+			btn.classList.remove("hidden");
+			btn.onclick = async () => {
+				if (await handle.requestPermission({ mode: "read" }) === "granted") { await useFolder(handle); }
+			};
+		}
+	}
+	catch (e) { /* not essential */ }
+}
+
+
+/* ===================== filters ===================== */
+
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+
+function toLocalInput(ms) {
+	const d = new Date(ms);
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+function fromLocalInput(value) {
+	if (!value) { return null; }
+	const ms = new Date(value).getTime();
+	return Number.isNaN(ms) ? null : ms;
+}
+function formatTime(ms) {
+	const d = new Date(ms);
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+
+/** time window: relative ranges move with the clock (useful in live mode) */
+function timeWindow() {
+	if (filters.range === "all") { return [null, null]; }
+	if (filters.range === "custom") { return [filters.from, filters.to]; }
+	return [Date.now() - Number(filters.range), null];
+}
+
+function matches(e, from, to, eventQuery, ignoreLevel) {
+	if (from !== null && e.t < from) { return false; }
+	if (to !== null && e.t > to) { return false; }
+	if (!ignoreLevel && !filters.levels.has(e.level)) { return false; }
+	if (eventQuery && !e.event.toLowerCase().includes(eventQuery)) { return false; }
+	if (filters.user !== "*") {
+		if (filters.user === NO_USER ? e.user !== "" : e.user !== filters.user) { return false; }
+	}
+	return true;
+}
+
+function applyFilters() {
+	const [from, to] = timeWindow();
+	const q = filters.event.trim().toLowerCase();
+	const counts = Object.fromEntries(LEVELS.map(l => [l.id, 0]));
+	const out = [];
+	/* newest first */
+	for (let i = events.length - 1; i >= 0; i--) {
+		const e = events[i];
+		if (matches(e, from, to, q, true)) {
+			counts[e.level]++;
+			if (filters.levels.has(e.level)) { out.push(e); }
+		}
+	}
+	filtered = out;
+	for (const l of LEVELS) {
+		document.querySelector(`.chip[data-level="${l.id}"] .n`).textContent = counts[l.id].toLocaleString();
+	}
+	render();
+}
+
+function syncFilterInputs() {
+	$("range").value = filters.range;
+	const [from, to] = timeWindow();
+	$("from").value = from !== null ? toLocalInput(from) : "";
+	$("to").value = to !== null ? toLocalInput(to) : "";
+	$("event").value = filters.event;
+	$("user").value = filters.user;
+	for (const chip of document.querySelectorAll(".chip")) {
+		chip.setAttribute("aria-pressed", String(filters.levels.has(chip.dataset.level)));
+	}
+}
+
+function resetFilters() {
+	filters.range = "all";
+	filters.from = filters.to = null;
+	filters.levels = new Set(LEVELS.map(l => l.id));
+	filters.event = "";
+	filters.user = "*";
+	syncFilterInputs();
+	applyFilters();
+}
+
+/** refresh the user list and the event suggestions from the data */
+function refreshChoices() {
+	const users = new Set();
+	const names = new Map();
+	let hasNoUser = false;
+	for (const e of events) {
+		if (e.user) { users.add(e.user); } else { hasNoUser = true; }
+		names.set(e.event, (names.get(e.event) || 0) + 1);
+	}
+	const select = $("user");
+	const current = filters.user;
+	select.replaceChildren(new Option("All users", "*"));
+	for (const u of [...users].sort((a, b) => a.localeCompare(b))) { select.add(new Option(u, u)); }
+	if (hasNoUser) { select.add(new Option("— no user —", NO_USER)); }
+	if (current !== "*" && ![...select.options].some(o => o.value === current)) { select.add(new Option(current, current)); }
+	select.value = current;
+
+	const top = [...names.entries()].sort((a, b) => b[1] - a[1]).slice(0, 200);
+	$("eventList").replaceChildren(...top.map(([n]) => new Option(n)));
+}
+
+
+/* ===================== rendering ===================== */
+
+function shortClass(name) {
+	const i = name.lastIndexOf(".");
+	return i < 0 ? name : name.slice(i + 1);
+}
+
+function renderEntry(e) {
+	const node = $("entryTpl").content.firstElementChild.cloneNode(true);
+	const level = LEVEL_BY_ID[e.level];
+	node.classList.add(e.level);
+	node.style.setProperty("--c", `var(--${e.level})`);
+	node.querySelector(".icon").innerHTML = level.icon;
+	node.querySelector(".icon").title = level.label;
+	node.querySelector(".title").textContent = e.event || "(untitled)";
+	node.querySelector(".badge").textContent = e.level;
+	const time = node.querySelector("time");
+	time.textContent = formatTime(e.t);
+	time.dateTime = new Date(e.t).toISOString();
+
+	const meta = node.querySelector(".meta");
+	if (e.issuer) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.title = e.issuer;
+		b.innerHTML = ICON_CLASS;
+		b.append(shortClass(e.issuer));
+		b.onclick = () => navigator.clipboard && navigator.clipboard.writeText(e.issuer);
+		b.setAttribute("aria-label", "Copy issuer " + e.issuer);
+		meta.append(b);
+	}
+	if (e.user) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.title = "Show only " + e.user;
+		b.innerHTML = ICON_USER;
+		b.append(e.user);
+		b.onclick = () => { filters.user = e.user; syncFilterInputs(); applyFilters(); };
+		meta.append(b);
+	}
+	if (!meta.childElementCount) { meta.remove(); }
+
+	const msg = node.querySelector(".msg");
+	if (e.message) {
+		msg.textContent = e.message;
+		if (e.message.split("\n").length > 8 || e.message.length > 900) {
+			msg.classList.add("clamped");
+			const more = document.createElement("button");
+			more.type = "button";
+			more.className = "more";
+			more.textContent = "Show all";
+			more.onclick = () => {
+				const clamped = msg.classList.toggle("clamped");
+				more.textContent = clamped ? "Show all" : "Show less";
+			};
+			msg.after(more);
+		}
+	}
+	else {
+		msg.remove();
+	}
+	return node;
+}
+
+function render() {
+	const list = $("list");
+	shown = Math.min(Math.max(shown, PAGE_SIZE), filtered.length);
+	const frag = document.createDocumentFragment();
+	for (let i = 0; i < shown; i++) { frag.append(renderEntry(filtered[i])); }
+	list.replaceChildren(frag);
+	updateStatus();
+}
+
+function showMore() {
+	if (shown >= filtered.length) { return; }
+	const next = Math.min(shown + PAGE_SIZE, filtered.length);
+	const frag = document.createDocumentFragment();
+	for (let i = shown; i < next; i++) { frag.append(renderEntry(filtered[i])); }
+	$("list").append(frag);
+	shown = next;
+	updateStatus();
+}
+
+function updateStatus() {
+	const hasData = files.size > 0;
+	$("empty").classList.toggle("hidden", hasData);
+	const status = $("status");
+	status.classList.toggle("hidden", !hasData);
+	if (hasData) {
+		const parts = [
+			`<span><b>${filtered.length.toLocaleString()}</b> of ${events.length.toLocaleString()} events</span>`,
+			`<span>${files.size} bucket${files.size > 1 ? "s" : ""}</span>`,
+		];
+		if (events.length) {
+			parts.push(`<span>${formatTime(events[0].t)} → ${formatTime(events[events.length - 1].t)}</span>`);
+		}
+		if (badLines) { parts.push(`<span>${badLines} unreadable line${badLines > 1 ? "s" : ""} skipped</span>`); }
+		status.innerHTML = parts.join("");
+		if (!filtered.length && events.length) {
+			$("list").innerHTML = `<div class="empty"><h2>No event matches the filters</h2><button class="btn" type="button" onclick="document.getElementById('reset').click()">Reset filters</button></div>`;
+		}
+	}
+	$("loadMore").classList.toggle("hidden", shown >= filtered.length);
+	$("loadMore").textContent = `Show more (${(filtered.length - shown).toLocaleString()} left)`;
+}
+
+function onDataChanged() {
+	refreshChoices();
+	applyFilters();
+}
+
+
+/* ===================== wiring ===================== */
+
+function buildLevelChips() {
+	const box = $("levels");
+	for (const l of LEVELS) {
+		const chip = document.createElement("button");
+		chip.type = "button";
+		chip.className = "chip";
+		chip.dataset.level = l.id;
+		chip.style.setProperty("--c", `var(--${l.id})`);
+		chip.setAttribute("aria-pressed", "true");
+		chip.title = "Click: toggle · Double-click: only " + l.label;
+		chip.innerHTML = `${l.icon}<span>${l.label}</span><span class="n">0</span>`;
+		chip.onclick = () => {
+			filters.levels.has(l.id) ? filters.levels.delete(l.id) : filters.levels.add(l.id);
+			syncFilterInputs();
+			shown = 0;
+			applyFilters();
+		};
+		chip.ondblclick = () => {
+			filters.levels = new Set([l.id]);
+			syncFilterInputs();
+			shown = 0;
+			applyFilters();
+		};
+		box.append(chip);
+	}
+}
+
+let debounceTimer = null;
+function debounced(fn) {
+	clearTimeout(debounceTimer);
+	debounceTimer = setTimeout(fn, 150);
+}
+
+function wire() {
+	buildLevelChips();
+
+	$("openFolder").onclick = openFolder;
+	if (!hasFsAccess) {
+		$("openFolder").classList.add("hidden");
+		$("loadFilesLabel").classList.add("primary");
+	}
+	$("loadFiles").onchange = (ev) => loadFileList(ev.target.files);
+
+	const live = $("live");
+	live.onclick = () => setLive(!isLive);
+	live.onkeydown = (ev) => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); setLive(!isLive); } };
+	setLive(true);
+
+	$("range").onchange = () => {
+		const v = $("range").value;
+		if (v === "custom") {
+			const [from, to] = timeWindow();
+			filters.from = from;
+			filters.to = to;
+		}
+		filters.range = v;
+		syncFilterInputs();
+		shown = 0;
+		applyFilters();
+	};
+	const onTimeInput = () => {
+		filters.range = "custom";
+		filters.from = fromLocalInput($("from").value);
+		filters.to = fromLocalInput($("to").value);
+		$("range").value = "custom";
+		shown = 0;
+		debounced(applyFilters);
+	};
+	$("from").oninput = onTimeInput;
+	$("to").oninput = onTimeInput;
+	$("event").oninput = () => { filters.event = $("event").value; shown = 0; debounced(applyFilters); };
+	$("user").onchange = () => { filters.user = $("user").value; shown = 0; applyFilters(); };
+	$("reset").onclick = () => { shown = 0; resetFilters(); };
+	$("loadMore").onclick = showMore;
+
+	/* load more when reaching the bottom */
+	new IntersectionObserver((entries) => {
+		if (entries.some(e => e.isIntersecting)) { showMore(); }
+	}, { rootMargin: "600px" }).observe($("sentinel"));
+
+	/* drag & drop */
+	let depth = 0;
+	document.addEventListener("dragenter", (ev) => { ev.preventDefault(); depth++; document.body.classList.add("dragging"); });
+	document.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; document.body.classList.remove("dragging"); } });
+	document.addEventListener("dragover", (ev) => ev.preventDefault());
+	document.addEventListener("drop", (ev) => {
+		ev.preventDefault();
+		depth = 0;
+		document.body.classList.remove("dragging");
+		loadFileList(ev.dataTransfer.files);
+	});
+
+	/* relative time windows move with the clock */
+	setInterval(() => { if (filters.range !== "all" && filters.range !== "custom" && files.size) { applyFilters(); } }, 30000);
+
+	syncFilterInputs();
+	updateStatus();
+	if (hasFsAccess) { restoreHandle(); }
+}
+
+window.S8LogViewer = { loadTexts, loadFileList };
+wire();
+
+})();
+</script>
+</body>
+</html>

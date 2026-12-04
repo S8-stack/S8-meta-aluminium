@@ -1,4 +1,4 @@
-package com.s8.meta.aluminium.log;
+package com.s8.meta.aluminium.log.v1;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
