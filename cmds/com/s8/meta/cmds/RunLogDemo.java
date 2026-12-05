@@ -4,7 +4,6 @@ import com.s8.api.log.S8LogEntryNature;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Path;
 import java.util.Random;
 
 import com.s8.meta.aluminium.log.v2.S8JsonLog;
@@ -15,12 +14,12 @@ import com.s8.meta.aluminium.log.v2.S8JsonLog;
  * (<code>front/log-viewer/s8-log-viewer.html</code>).
  *
  * <pre>
- * RunLogDemo [folder] [burstEvents] [liveSeconds]
- *   folder       default: ${user.home}/logs-demo (kept apart from the real log)
+ * RunLogDemo [burstEvents] [liveSeconds]
  *   burstEvents  events written at once first, to fill several buckets (default: 40 000)
  *   liveSeconds  then events keep coming at a human pace, for the live view (default: 120)
  * </pre>
  *
+ * Writes to the S8 log folder (<code>log.path</code> of <code>/etc/s8-conf.properties</code>).
  * Uses {@link S8JsonLog} directly rather than <code>S8.LOG</code>, so it does not need the
  * other S8 service providers (module factory, web server, script runner) on the module path.
  */
@@ -52,12 +51,10 @@ public class RunLogDemo {
 
 	public static void main(String[] args) throws Exception {
 
-		Path folder = args.length > 0 ? Path.of(args[0])
-				: Path.of(System.getProperty("user.home"), "logs-demo");
-		int burstEvents = args.length > 1 ? Integer.parseInt(args[1]) : 40_000;
-		int liveSeconds = args.length > 2 ? Integer.parseInt(args[2]) : 120;
+		int burstEvents = args.length > 0 ? Integer.parseInt(args[0]) : 40_000;
+		int liveSeconds = args.length > 1 ? Integer.parseInt(args[1]) : 120;
 
-		try (S8JsonLog log = new S8JsonLog(folder)) {
+		try (S8JsonLog log = new S8JsonLog()) {
 
 			System.out.println("[RunLogDemo] Writing to: " + log.getFolder());
 			System.out.println("[RunLogDemo] Open front/log-viewer/s8-log-viewer.html in Chrome/Edge,");

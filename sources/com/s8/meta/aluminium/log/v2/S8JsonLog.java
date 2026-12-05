@@ -13,18 +13,19 @@ import com.s8.api.log.S8Log;
 import com.s8.api.log.S8LogEntryNature;
 import com.s8.base.io.json.JSON_Lexicon;
 import com.s8.base.io.json.types.JSON_CompilingException;
+import com.s8.tools.env.LogProperties;
+import com.s8.tools.env.S8Env;
 
 
 /**
  * {@link S8Log} implementation writing JSONL files in a circular set of buckets.
  *
  * <h2>Where</h2>
- * <ul>
- * <li>System property <code>s8.log.dir</code> if set,</li>
- * <li>otherwise <code>${user.home}/logs</code>.</li>
- * </ul>
- * If that folder is already used by another running log, <code>-${pid}</code> is appended
- * to the folder name. If no folder can be opened, events are printed to System.err.
+ * Only in the folder given by <code>S8Env.LOCAL.getLogProperties()</code> (S8-tools), i.e.
+ * <code>log.path</code> in <code>/etc/s8-conf.properties</code> (default: <code>~/logs</code>).
+ * There is no other way to choose it.
+ * If that folder cannot be used (not writable, or already held by another running
+ * log), events are printed to System.err.
  *
  * <h2>How</h2>
  * <ul>
@@ -58,8 +59,6 @@ import com.s8.base.io.json.types.JSON_CompilingException;
 public class S8JsonLog implements S8Log, AutoCloseable {
 
 
-	public final static String FOLDER_PROPERTY = "s8.log.dir";
-
 	public final static int DEFAULT_NB_BUCKETS = 256;
 
 	public final static int DEFAULT_MAX_LINES_PER_BUCKET = 16_000;
@@ -68,14 +67,12 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 
 	/**
-	 * @return <code>s8.log.dir</code> if set, <code>${user.home}/logs</code> otherwise
+	 * @return the log folder of the S8 environment (<code>log.path</code> of
+	 * <code>/etc/s8-conf.properties</code>), or null if undefined
 	 */
-	public static Path getDefaultFolder() {
-		String property = System.getProperty(FOLDER_PROPERTY);
-		if (property != null && !property.isBlank()) {
-			return Path.of(property);
-		}
-		return Path.of(System.getProperty("user.home"), "logs");
+	public static Path getConfiguredFolder() {
+		LogProperties properties = S8Env.LOCAL.getLogProperties();
+		return properties != null ? properties.getPath() : null;
 	}
 
 
@@ -95,29 +92,11 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 
 	/**
-	 * Default log (used by {@link java.util.ServiceLoader}, i.e. <code>S8.LOG</code>).
-	 * Never throws: falls back to another folder, then to System.err.
+	 * The log (used by {@link java.util.ServiceLoader}, i.e. <code>S8.LOG</code>).
+	 * Writes to {@link #getConfiguredFolder()}.
+	 * Never throws: falls back to System.err if the folder cannot be used.
 	 */
 	public S8JsonLog() {
-		this(null, DEFAULT_NB_BUCKETS, DEFAULT_MAX_LINES_PER_BUCKET, DEFAULT_QUEUE_CAPACITY);
-	}
-
-
-	/**
-	 * @param folder log folder (null for the default one)
-	 */
-	public S8JsonLog(Path folder) {
-		this(folder, DEFAULT_NB_BUCKETS, DEFAULT_MAX_LINES_PER_BUCKET, DEFAULT_QUEUE_CAPACITY);
-	}
-
-
-	/**
-	 * @param folder log folder (null for the default one)
-	 * @param nBuckets number of files of the circular log (default: 256)
-	 * @param maxLinesPerBucket lines per file before moving on to the next one (default: 16 000)
-	 * @param queueCapacity max number of events waiting to be written (default: 65 536)
-	 */
-	public S8JsonLog(Path folder, int nBuckets, int maxLinesPerBucket, int queueCapacity) {
 		super();
 
 		JSON_Lexicon lexicon;
@@ -129,8 +108,8 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 			throw new IllegalStateException("[S8Log] Cannot compile log event JSON type", e);
 		}
 
-		this.queue = new ArrayBlockingQueue<>(queueCapacity);
-		this.buckets = openBuckets(folder, nBuckets, maxLinesPerBucket, lexicon);
+		this.queue = new ArrayBlockingQueue<>(DEFAULT_QUEUE_CAPACITY);
+		this.buckets = openBuckets(getConfiguredFolder(), lexicon);
 
 		thread = new Thread(new AlLogWatchTask(queue, dropped, lexicon, buckets), "S8Log-watch");
 		thread.setDaemon(true);
@@ -142,27 +121,22 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 
 
-	private static AlLogBuckets openBuckets(Path folder, int nBuckets, int maxLines, JSON_Lexicon lexicon) {
-
-		Path base = folder != null ? folder : getDefaultFolder();
-		Path[] candidates = new Path[] {
-				base,
-				base.resolveSibling(base.getFileName() + "-" + ProcessHandle.current().pid())
-		};
-
-		for (Path candidate : candidates) {
-			AlLogBuckets buckets = new AlLogBuckets(candidate, nBuckets, maxLines, lexicon);
-			try {
-				buckets.open();
-				return buckets;
-			}
-			catch (IOException e) {
-				System.err.println("[S8Log] Cannot use log folder " + candidate + ": " + e.getMessage());
-				try { buckets.close(); } catch (IOException e1) { /* ignore */ }
-			}
+	private static AlLogBuckets openBuckets(Path folder, JSON_Lexicon lexicon) {
+		if (folder == null) {
+			System.err.println("[S8Log] No log folder defined by S8Env: events go to System.err");
+			return null;
 		}
-		System.err.println("[S8Log] No usable log folder: events go to System.err");
-		return null;
+		AlLogBuckets buckets = new AlLogBuckets(folder, DEFAULT_NB_BUCKETS, DEFAULT_MAX_LINES_PER_BUCKET, lexicon);
+		try {
+			buckets.open();
+			return buckets;
+		}
+		catch (IOException e) {
+			System.err.println("[S8Log] Cannot use log folder " + folder + ": " + e.getMessage()
+					+ " (events go to System.err)");
+			try { buckets.close(); } catch (IOException e1) { /* ignore */ }
+			return null;
+		}
 	}
 
 
