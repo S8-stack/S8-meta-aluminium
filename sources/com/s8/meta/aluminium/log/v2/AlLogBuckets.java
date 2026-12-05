@@ -84,6 +84,14 @@ class AlLogBuckets implements Closeable {
 
 	private FileChannel lockChannel;
 
+	/**
+	 * The lock isn't "a .lock file exists". AlLogBuckets.open() opens .lock and
+	 * calls FileChannel.tryLock(). That asks the operating system for a lock on the
+	 * open file (fcntl on Linux and macOS, LockFileEx on Windows). The lock belongs
+	 * to the process. When the process ends, for any reason, the kernel closes its
+	 * files and drops its locks. That covers a normal exit, an uncaught exception,
+	 * an OOM kill, kill -9, a container restart, or a JVM segfault.
+	 */
 	private FileLock lock;
 
 	private FileChannel channel;
