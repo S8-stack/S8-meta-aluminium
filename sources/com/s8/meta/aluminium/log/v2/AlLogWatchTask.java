@@ -1,14 +1,13 @@
 package com.s8.meta.aluminium.log.v2;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
-import com.s8.api.log.S8LogEntryLevel;
+import com.s8.api.log.S8LogEntryNature;
 import com.s8.base.io.json.JSON_Lexicon;
 import com.s8.base.io.json.JsonStyle;
 
@@ -30,7 +29,7 @@ class AlLogWatchTask implements Runnable {
 
 
 	/** Sentinel put by {@link S8JsonLog#close()} to stop the loop */
-	public final static AlLogRequest STOP = new AlLogRequest(0, null, null, null, null, null, null);
+	public final static AlLogRequest STOP = new AlLogRequest(0, null, null, null, null, null);
 
 
 	private final BlockingQueue<AlLogRequest> queue;
@@ -64,13 +63,24 @@ class AlLogWatchTask implements Runnable {
 	public void run() {
 
 		List<AlLogRequest> batch = new ArrayList<>(MAX_BATCH_SIZE);
-		List<String> lines = new ArrayList<>(MAX_BATCH_SIZE + 1);
+		List<AlLogLine> lines = new ArrayList<>(MAX_BATCH_SIZE + 1);
 
 		boolean isRunning = true;
 		while (isRunning) {
 
 			try {
-				batch.add(queue.take());
+				if (buckets != null && buckets.isTimemapDirty()) {
+					/* pending timemap changes: wait no longer than until they are due */
+					AlLogRequest request = queue.poll(buckets.getTimemapDelay(), TimeUnit.MILLISECONDS);
+					if (request == null) {
+						writeTimemap();
+						continue;
+					}
+					batch.add(request);
+				}
+				else {
+					batch.add(queue.take());
+				}
 			}
 			catch (InterruptedException e) {
 				/* write what is left, then stop */
@@ -82,9 +92,9 @@ class AlLogWatchTask implements Runnable {
 			/* <overflow-report> */
 			long nDropped = dropped.getAndSet(0);
 			if (nDropped > 0) {
-				compose(new AlLogRequest(System.currentTimeMillis(), S8LogEntryLevel.WARNING,
-						S8JsonLog.class, "Log overflow",
-						nDropped + " event(s) dropped: the log queue was full", null, null), lines);
+				compose(new AlLogRequest(System.currentTimeMillis(), S8LogEntryNature.WARNING,
+						S8JsonLog.class, null, "Log overflow",
+						new String[] { nDropped + " event(s) dropped: the log queue was full" }), lines);
 			}
 			/* </overflow-report> */
 
@@ -98,6 +108,9 @@ class AlLogWatchTask implements Runnable {
 			}
 
 			write(lines);
+			if (buckets != null && buckets.isTimemapDue()) {
+				writeTimemap();
+			}
 
 			batch.clear();
 			lines.clear();
@@ -115,25 +128,20 @@ class AlLogWatchTask implements Runnable {
 
 
 
-	private void compose(AlLogRequest request, List<String> lines) {
+	private void compose(AlLogRequest request, List<AlLogLine> lines) {
 
 		event.timestamp = request.timestamp();
-		event.level = request.level().name();
+		event.level = request.nature().name();
 		event.issuer = request.issuer() != null ? request.issuer().getName() : null;
 		event.event = request.event();
 		event.user = request.user();
 
-		String message = request.message();
-		if (request.throwable() != null) {
-			String stackTrace = renderStackTrace(request.throwable());
-			message = message != null ? message + "\n" + stackTrace : stackTrace;
-		}
-		event.message = message;
+		event.message = join(request.messages());
 
 		try {
 			writer.reset();
 			lexicon.composeDefault(writer, event, JsonStyle.JSON, "", false);
-			lines.add(writer.toLine());
+			lines.add(new AlLogLine(request.timestamp(), writer.toLine()));
 		}
 		catch (IOException e) { /* includes JSON_ComposingException */
 			System.err.println("[S8Log] Failed to compose event \"" + request.event() + "\": " + e.getMessage());
@@ -141,7 +149,17 @@ class AlLogWatchTask implements Runnable {
 	}
 
 
-	private void write(List<String> lines) {
+	private void writeTimemap() {
+		try {
+			buckets.writeTimemap();
+		}
+		catch (IOException e) {
+			System.err.println("[S8Log] Failed to write the timemap in " + buckets.folder + ": " + e.getMessage());
+		}
+	}
+
+
+	private void write(List<AlLogLine> lines) {
 		if (lines.isEmpty()) { return; }
 		if (buckets != null) {
 			try {
@@ -153,16 +171,21 @@ class AlLogWatchTask implements Runnable {
 			}
 		}
 		/* fallback: never lose events silently */
-		lines.forEach(System.err::print);
+		lines.forEach(line -> System.err.print(line.text()));
 	}
 
 
-	private static String renderStackTrace(Throwable throwable) {
-		StringWriter stringWriter = new StringWriter(1024);
-		try (PrintWriter printWriter = new PrintWriter(stringWriter)) {
-			throwable.printStackTrace(printWriter);
+	/** messages joined with line breaks (null ones skipped), null if none */
+	private static String join(String[] messages) {
+		if (messages == null) { return null; }
+		StringBuilder builder = null;
+		for (String message : messages) {
+			if (message == null) { continue; }
+			if (builder == null) { builder = new StringBuilder(message.length() + 16); }
+			else { builder.append('\n'); }
+			builder.append(message);
 		}
-		return stringWriter.toString();
+		return builder != null ? builder.toString() : null;
 	}
 
 }

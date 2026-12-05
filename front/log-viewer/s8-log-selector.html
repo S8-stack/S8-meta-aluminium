@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S8 Log · Selector</title>
+<!--
+	S8 Log selector: one tile per bucket of the log folder, with its time range, from
+	timemap.json (written by com.s8.meta.aluminium.log.v2.S8JsonLog).
+	Click a tile to open that bucket in s8-log-viewer.html.
+
+	- Chrome / Edge: "Open log folder" (default: ~/logs). The folder is remembered and
+	  shared with the viewer.
+	- Served over HTTP: ?src=<log folder URL>
+	- Other browsers: "Load timemap" shows the tiles (opening a bucket then needs its file).
+-->
+<style>
+/* dark theme only: same tokens as s8-log-viewer.html */
+:root {
+	--bg: #111317;
+	--surface: #191c21;
+	--surface-2: #22262d;
+	--border: #2c3139;
+	--text: #e6e8eb;
+	--text-2: #a3abb6;
+	--text-3: #737b86;
+	--focus: #4c8dff;
+
+	--TRACE: #8A8F98;
+	--DEBUG: #4C8DFF;
+	--INFO: #2BB3A3;
+	--SUCCESS: #3CB371;
+	--WARNING: #F0A020;
+	--ERROR: #E5484D;
+	--FATAL: #C0369E;
+
+	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+	background: var(--bg);
+	color: var(--text);
+	font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+a { color: inherit; text-decoration: none; }
+
+/* ---------- top bar ---------- */
+.top {
+	position: sticky; top: 0; z-index: 10;
+	background: color-mix(in srgb, var(--bg) 88%, transparent);
+	backdrop-filter: blur(8px);
+	border-bottom: 1px solid var(--border);
+}
+.bar {
+	display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+	max-width: 1280px; margin: 0 auto; padding: 10px 16px;
+}
+.brand { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.brand svg { width: 20px; height: 20px; color: var(--INFO); }
+.source { color: var(--text-2); font-size: 13px; font-weight: 400; }
+.btn {
+	display: inline-flex; align-items: center; gap: 6px;
+	height: 32px; padding: 0 12px;
+	border: 1px solid var(--border); border-radius: 8px;
+	background: var(--surface); cursor: pointer;
+}
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn.primary:hover { opacity: .9; }
+.btn svg { width: 16px; height: 16px; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--SUCCESS); box-shadow: 0 0 0 3px color-mix(in srgb, var(--SUCCESS) 25%, transparent); }
+
+/* ---------- summary ---------- */
+main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 60px; }
+.summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.stat {
+	background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+	padding: 10px 14px; min-width: 150px;
+}
+.stat .label { color: var(--text-3); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+.stat .value { font-size: 18px; font-weight: 620; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat .sub { color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+/* ---------- tiles ---------- */
+.grid {
+	display: grid; gap: 10px;
+	grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+}
+.tile {
+	--c: var(--text-3);
+	display: flex; flex-direction: column; gap: 6px;
+	padding: 11px 12px 12px;
+	background: color-mix(in srgb, var(--c) 7%, var(--surface));
+	border: 1px solid color-mix(in srgb, var(--c) 40%, var(--surface));
+	border-radius: 10px;
+	min-height: 128px;
+	transition: border-color .12s, transform .12s;
+}
+a.tile:hover { border-color: color-mix(in srgb, var(--c) 85%, var(--surface)); transform: translateY(-1px); }
+.tile.filled { --c: var(--DEBUG); }
+.tile.current { --c: var(--INFO); background: color-mix(in srgb, var(--INFO) 14%, var(--surface)); }
+.tile.oldest { --c: var(--WARNING); }
+.tile.empty {
+	background: transparent; border-style: dashed;
+	border-color: var(--border); color: var(--text-3); min-height: 0;
+}
+.tile .head { display: flex; align-items: center; gap: 8px; }
+.tile .index { font-family: var(--mono); font-weight: 650; font-size: 14px; }
+.tile .tag {
+	margin-left: auto; font-size: 10.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase;
+	color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
+	padding: 0 6px; border-radius: 5px; display: inline-flex; align-items: center; gap: 5px;
+}
+.tile.current .tag::before {
+	content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--INFO);
+	animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: .25; } }
+.tile .range { font-family: var(--mono); font-size: 12px; line-height: 1.45; color: var(--text); font-variant-numeric: tabular-nums; }
+.tile .range .day { color: var(--text-2); }
+.tile .range .arrow { color: var(--text-3); }
+.tile .meta { display: flex; justify-content: space-between; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; margin-top: auto; }
+.tile .fill { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.tile .fill span { display: block; height: 100%; background: var(--c); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--text-2); font-size: 12.5px; margin: 0 0 12px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid; }
+
+.empty-state { text-align: center; color: var(--text-2); padding: 70px 20px; }
+.empty-state h2 { color: var(--text); font-size: 18px; margin: 0 0 6px; }
+.empty-state code { font-family: var(--mono); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="top">
+	<div class="bar">
+		<div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>S8 Log · Selector <span class="source" id="source">no source</span></div>
+		<span class="live hidden" id="live"><span class="dot"></span>Live</span>
+		<a class="btn hidden" id="all" href="s8-log-viewer.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg>All buckets</a>
+		<button class="btn hidden" id="reconnect" type="button">Reconnect</button>
+		<button class="btn primary" id="openFolder" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open log folder</button>
+		<label class="btn" id="loadTimemapLabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Load timemap<input type="file" id="loadTimemap" accept=".json" hidden></label>
+	</div>
+</div>
+
+<main>
+	<div id="content" class="hidden">
+		<div class="summary" id="summary"></div>
+		<p class="legend">
+			<span><i style="background: color-mix(in srgb, var(--INFO) 14%, var(--surface)); border-color: var(--INFO)"></i>Being written</span>
+			<span><i style="background: color-mix(in srgb, var(--DEBUG) 7%, var(--surface)); border-color: color-mix(in srgb, var(--DEBUG) 40%, var(--surface))"></i>Filled</span>
+			<span><i style="background: color-mix(in srgb, var(--WARNING) 7%, var(--surface)); border-color: color-mix(in srgb, var(--WARNING) 40%, var(--surface))"></i>Oldest: overwritten next</span>
+			<span><i style="border-style: dashed; border-color: var(--text-3)"></i>Empty</span>
+		</p>
+		<div class="grid" id="grid"></div>
+	</div>
+	<div class="empty-state" id="empty">
+		<h2>No log folder</h2>
+		<div>Open the S8 log folder, by default <code>~/logs</code> (or <code>-Ds8.log.dir</code>).</div>
+		<div id="emptyDetail"></div>
+	</div>
+</main>
+
+<script src="s8-log-source.js"></script>
+<script>
+"use strict";
+(() => {
+
+const $ = (id) => document.getElementById(id);
+const POLL_MS = 2000;
+
+let source = null;
+let pollTimer = null;
+let lastText = null;
+
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+const fmtDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const fmtFull = (ms) => { const d = new Date(ms); return fmtDay(d) + " " + fmtTime(d); };
+
+function fmtDuration(ms) {
+	if (ms < 1000) { return ms + " ms"; }
+	const s = ms / 1000;
+	if (s < 60) { return s.toFixed(s < 10 ? 1 : 0) + " s"; }
+	const m = s / 60;
+	if (m < 60) { return m.toFixed(m < 10 ? 1 : 0) + " min"; }
+	const h = m / 60;
+	if (h < 48) { return h.toFixed(h < 10 ? 1 : 0) + " h"; }
+	return (h / 24).toFixed(1) + " d";
+}
+
+
+/* ===================== rendering ===================== */
+
+function stat(label, value, sub) {
+	return `<div class="stat"><div class="label">${label}</div><div class="value">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+}
+
+function render(timemap) {
+	const buckets = timemap.buckets || [];
+	const filled = buckets.filter(b => b.lines > 0);
+	const total = filled.reduce((s, b) => s + b.lines, 0);
+	const first = filled.length ? Math.min(...filled.map(b => b.first)) : null;
+	const last = filled.length ? Math.max(...filled.map(b => b.last)) : null;
+	const n = timemap.nBuckets || buckets.length;
+	const current = timemap.current;
+	const isFull = filled.length === n;
+	const oldest = isFull ? (current + 1) % n : null;
+
+	$("summary").innerHTML = [
+		stat("Events", total.toLocaleString(), `${filled.length} of ${n} buckets used`),
+		stat("Being written", "#" + pad(current, String(n - 1).length), `${(buckets[current]?.lines || 0).toLocaleString()} / ${(timemap.maxLines || 0).toLocaleString()} lines`),
+		stat("From", first !== null ? fmtFull(first) : "—", first !== null ? "oldest event" : ""),
+		stat("To", last !== null ? fmtFull(last) : "—", first !== null ? "span " + fmtDuration(last - first) : ""),
+		stat("Updated", timemap.updated ? fmtTime(new Date(timemap.updated)) : "—", timemap.updated ? fmtDay(new Date(timemap.updated)) : ""),
+	].join("");
+
+	const digits = Math.max(2, String(n - 1).length);
+	const frag = document.createDocumentFragment();
+	for (const b of buckets) {
+		frag.append(renderTile(b, digits, b.index === current, b.index === oldest, timemap.maxLines));
+	}
+	$("grid").replaceChildren(frag);
+	$("content").classList.remove("hidden");
+	$("empty").classList.add("hidden");
+}
+
+function renderTile(b, digits, isCurrent, isOldest, maxLines) {
+	const label = "#" + pad(b.index, digits);
+	if (!(b.lines > 0)) {
+		const tile = document.createElement("div");
+		tile.className = "tile empty" + (isCurrent ? " current" : "");
+		tile.innerHTML = `<div class="head"><span class="index">${label}</span><span class="tag">${isCurrent ? "writing" : "empty"}</span></div>`;
+		return tile;
+	}
+
+	const tile = document.createElement("a");
+	tile.className = "tile filled" + (isCurrent ? " current" : "") + (isOldest ? " oldest" : "");
+	tile.href = S8LogSource.linkTo("s8-log-viewer.html", { bucket: b.index });
+
+	const from = new Date(b.first);
+	const to = new Date(b.last);
+	const sameDay = fmtDay(from) === fmtDay(to);
+	const tag = isCurrent ? "writing" : isOldest ? "oldest" : "";
+	const fill = Math.min(100, maxLines ? (b.lines / maxLines) * 100 : 100);
+
+	tile.title = `${b.file}\n${fmtFull(b.first)} → ${fmtFull(b.last)}\n${b.lines.toLocaleString()} events · click to open`;
+	tile.setAttribute("aria-label", `Open ${b.file}, ${b.lines} events, from ${fmtFull(b.first)} to ${fmtFull(b.last)}`);
+	tile.innerHTML = `
+		<div class="head"><span class="index">${label}</span>${tag ? `<span class="tag">${tag}</span>` : ""}</div>
+		<div class="range">
+			<div class="day">${fmtDay(from)}</div>
+			<div>${fmtTime(from)} <span class="arrow">→</span> ${sameDay ? "" : `<span class="day">${fmtDay(to).slice(5)}</span> `}${fmtTime(to)}</div>
+		</div>
+		<div class="meta"><span>${b.lines.toLocaleString()} events</span><span>${fmtDuration(b.last - b.first)}</span></div>
+		<div class="fill"><span style="width:${fill.toFixed(1)}%"></span></div>`;
+	return tile;
+}
+
+function showEmpty(detail) {
+	$("content").classList.add("hidden");
+	$("empty").classList.remove("hidden");
+	$("emptyDetail").textContent = detail || "";
+}
+
+
+/* ===================== source ===================== */
+
+async function refresh() {
+	if (!source) { return; }
+	try {
+		const text = await source.readText(S8LogSource.TIMEMAP);
+		if (text === null) {
+			showEmpty(`No ${S8LogSource.TIMEMAP} in “${source.name}”: is it an S8 log folder?`);
+			return;
+		}
+		if (text === lastText) { return; }
+		lastText = text;
+		render(JSON.parse(text));
+	}
+	catch (e) {
+		console.error(e);
+		showEmpty("Cannot read the timemap: " + e.message);
+	}
+}
+
+async function useSource(s) {
+	source = s;
+	lastText = null;
+	$("source").textContent = "· " + s.name;
+	$("reconnect").classList.add("hidden");
+	$("live").classList.remove("hidden");
+	$("all").classList.remove("hidden");
+	$("all").href = S8LogSource.linkTo("s8-log-viewer.html");
+	await refresh();
+	clearInterval(pollTimer);
+	pollTimer = setInterval(refresh, POLL_MS);
+}
+
+/** snapshot: a timemap.json picked by hand (browsers without folder access) */
+async function loadTimemapFile(file) {
+	if (!file) { return; }
+	clearInterval(pollTimer);
+	source = null;
+	$("source").textContent = "· " + file.name + " (snapshot)";
+	$("live").classList.add("hidden");
+	try {
+		render(JSON.parse(await file.text()));
+	}
+	catch (e) {
+		showEmpty("Not a valid timemap: " + e.message);
+	}
+}
+
+
+/* ===================== wiring ===================== */
+
+async function start() {
+	if (!S8LogSource.hasFsAccess) {
+		$("openFolder").classList.add("hidden");
+		$("loadTimemapLabel").classList.add("primary");
+	}
+	$("openFolder").onclick = async () => {
+		const s = await S8LogSource.pickFolder();
+		if (s) { await useSource(s); }
+	};
+	$("loadTimemap").onchange = (ev) => loadTimemapFile(ev.target.files[0]);
+
+	const init = await S8LogSource.initial();
+	if (init && init.source) {
+		await useSource(init.source);
+	}
+	else if (init && init.reconnect) {
+		const btn = $("reconnect");
+		btn.textContent = "Reconnect “" + init.reconnect.name + "”";
+		btn.classList.remove("hidden");
+		btn.onclick = async () => {
+			const s = await S8LogSource.requestAccess(init.reconnect);
+			if (s) { await useSource(s); }
+		};
+	}
+}
+
+window.S8LogSelector = { render, loadTimemapFile };
+start();
+
+})();
+</script>
+</body>
+</html>

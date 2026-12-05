@@ -8,27 +8,32 @@ import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 import com.s8.base.io.json.JSON_Lexicon;
+import com.s8.base.io.json.JsonStyle;
 import com.s8.base.io.json.utilities.JsonStaticReader;
+import com.s8.base.io.json.utilities.JsonStaticWriter;
 
 
 /**
- * Circular set of append-only JSONL files ("buckets").
+ * Circular set of append-only JSONL files ("buckets"), plus their timemap.
  *
  * <p>
  * Layout of the log folder:
  * <pre>
  * ${folder}/
- *    .lock             (held while a JVM writes to this folder)
- *    bucket-00.jsonl
- *    bucket-01.jsonl
+ *    .lock              (held while a JVM writes to this folder)
+ *    timemap.json       (time range and line count of every bucket, see {@link AlLogTimemap})
+ *    bucket-000.jsonl
+ *    bucket-001.jsonl
  *    ...
- *    bucket-63.jsonl
+ *    bucket-255.jsonl
  * </pre>
  * </p>
  *
@@ -40,9 +45,12 @@ import com.s8.base.io.json.utilities.JsonStaticReader;
  * oldest events.</li>
  * <li>At startup, the current bucket is the one whose <b>first</b> line has the most recent
  * timestamp: when writing moves on to a bucket, it is emptied, so its first event is newer than
- * the first event of every other bucket. Only the first line of each bucket is read for
- * that. The current bucket is then read entirely to count its lines (and to drop a
- * possibly torn last line after a crash); from there on, it is write-only.</li>
+ * the first event of every other bucket. The current bucket is then read entirely to count
+ * its lines (and to drop a possibly torn last line after a crash); from there on, it is
+ * write-only. The first and last line of the other buckets are read to rebuild the timemap.</li>
+ * <li>The timemap is kept in memory and written to <code>timemap.json</code> (temporary file
+ * + atomic move) when {@link #isTimemapDue()}: at most once per {@link #TIMEMAP_PERIOD_MS}
+ * while events arrive, right away when writing moved on to another bucket, and on close.</li>
  * </ul>
  *
  * Not thread-safe: owned by the {@link AlLogWatchTask} thread.
@@ -56,8 +64,11 @@ class AlLogBuckets implements Closeable {
 
 	public final static String BUCKET_SUFFIX = ".jsonl";
 
-	/** Max size read to retrieve the first line of a bucket */
-	private final static int MAX_FIRST_LINE_BYTES = 16 * 1024 * 1024;
+	/** Minimum delay between two writes of the timemap while events keep arriving */
+	public final static long TIMEMAP_PERIOD_MS = 1000;
+
+	/** Max size read to retrieve the first or last line of a bucket */
+	private final static int MAX_LINE_BYTES = 16 * 1024 * 1024;
 
 
 	public final Path folder;
@@ -67,6 +78,8 @@ class AlLogBuckets implements Closeable {
 	public final int maxLines;
 
 	private final JSON_Lexicon lexicon;
+
+	private final String bucketNameFormat;
 
 
 	private FileChannel lockChannel;
@@ -82,6 +95,23 @@ class AlLogBuckets implements Closeable {
 	private ByteBuffer buffer = ByteBuffer.allocate(64 * 1024);
 
 
+	/* <timemap> */
+
+	private final long[] firsts;
+
+	private final long[] lasts;
+
+	private final int[] counts;
+
+	private boolean isTimemapDirty = false;
+
+	private boolean hasRotated = false;
+
+	private long lastTimemapWrite = 0;
+
+	/* </timemap> */
+
+
 
 	public AlLogBuckets(Path folder, int nBuckets, int maxLines, JSON_Lexicon lexicon) {
 		super();
@@ -91,11 +121,24 @@ class AlLogBuckets implements Closeable {
 		this.nBuckets = nBuckets;
 		this.maxLines = maxLines;
 		this.lexicon = lexicon;
+
+		/* bucket-000 ... bucket-255: the index always has the same number of digits */
+		int digits = Math.max(2, Integer.toString(nBuckets - 1).length());
+		this.bucketNameFormat = BUCKET_PREFIX + "%0" + digits + "d" + BUCKET_SUFFIX;
+
+		this.firsts = new long[nBuckets];
+		this.lasts = new long[nBuckets];
+		this.counts = new int[nBuckets];
+	}
+
+
+	public String getBucketName(int i) {
+		return String.format(bucketNameFormat, i);
 	}
 
 
 	public Path getBucketPath(int i) {
-		return folder.resolve(String.format("%s%02d%s", BUCKET_PREFIX, i, BUCKET_SUFFIX));
+		return folder.resolve(getBucketName(i));
 	}
 
 
@@ -111,7 +154,8 @@ class AlLogBuckets implements Closeable {
 
 
 	/**
-	 * Lock the folder, find the most recent bucket and position the channel at its end.
+	 * Lock the folder, find the most recent bucket, position the channel at its end and
+	 * rebuild the timemap.
 	 *
 	 * @throws IOException if the folder cannot be created, or is already in use by
 	 * another log (another JVM, or another instance in this JVM)
@@ -138,19 +182,65 @@ class AlLogBuckets implements Closeable {
 
 
 		/* <find-current-bucket> */
-		int current = -1;
-		long currentTimestamp = Long.MIN_VALUE;
+		boolean[] isFilled = new boolean[nBuckets];
+		boolean hasAny = false;
+		long newest = Long.MIN_VALUE;
 		for (int i = 0; i < nBuckets; i++) {
 			Path path = getBucketPath(i);
 			if (Files.isRegularFile(path) && Files.size(path) > 0) {
-				long t = readFirstTimestamp(path);
-				if (current < 0 || t > currentTimestamp) {
-					current = i;
-					currentTimestamp = t;
+				isFilled[i] = true;
+				firsts[i] = readFirstTimestamp(path);
+				if (!hasAny || firsts[i] > newest) {
+					newest = firsts[i];
 				}
+				hasAny = true;
+			}
+		}
+
+		/*
+		 * Under bursts, several buckets can start within the same millisecond. Buckets
+		 * are filled one after the other, so the tied buckets are consecutive: the
+		 * current one is the last of that run (its successor is not tied).
+		 */
+		int current = -1;
+		if (hasAny) {
+			for (int i = 0; i < nBuckets && current < 0; i++) {
+				int next = (i + 1) % nBuckets;
+				boolean isTied = isFilled[i] && firsts[i] == newest;
+				boolean isNextTied = isFilled[next] && firsts[next] == newest;
+				if (isTied && !isNextTied) {
+					current = i;
+				}
+			}
+			if (current < 0) {
+				/* all buckets tied: cannot tell, take the first one */
+				current = 0;
 			}
 		}
 		/* </find-current-bucket> */
+
+
+		/* <rebuild-timemap> */
+		AlLogTimemap previous = readTimemap();
+		for (int i = 0; i < nBuckets; i++) {
+			if (!isFilled[i]) {
+				firsts[i] = 0;
+				lasts[i] = 0;
+				counts[i] = 0;
+			}
+			else if (i != current) {
+				lasts[i] = readLastTimestamp(getBucketPath(i));
+				/*
+				 * Counting the lines of every bucket would mean reading the whole log.
+				 * A bucket other than the current one was left because it was full,
+				 * unless the previous timemap knows better.
+				 */
+				AlLogTimemap.Bucket known = previous != null && previous.buckets != null
+						&& i < previous.buckets.length ? previous.buckets[i] : null;
+				counts[i] = known != null && known.first == firsts[i] && known.lines > 0 ? known.lines : maxLines;
+			}
+		}
+		/* </rebuild-timemap> */
 
 
 		if (current < 0) {
@@ -161,10 +251,14 @@ class AlLogBuckets implements Closeable {
 		else {
 			index = current;
 			openExisting(index);
+			counts[index] = lineCount;
+			lasts[index] = lineCount > 0 ? readLastTimestamp(getBucketPath(index)) : 0;
 			if (lineCount >= maxLines) {
 				rotate();
 			}
 		}
+
+		writeTimemap();
 	}
 
 
@@ -176,14 +270,14 @@ class AlLogBuckets implements Closeable {
 	 * @param lines
 	 * @throws IOException
 	 */
-	public void append(List<String> lines) throws IOException {
+	public void append(List<AlLogLine> lines) throws IOException {
 		if (channel == null) { throw new IOException("Log buckets are closed"); }
-		for (String line : lines) {
+		for (AlLogLine line : lines) {
 			if (lineCount >= maxLines) {
 				flush();
 				rotate();
 			}
-			byte[] bytes = line.getBytes(StandardCharsets.UTF_8);
+			byte[] bytes = line.text().getBytes(StandardCharsets.UTF_8);
 			if (buffer.remaining() < bytes.length) {
 				flush();
 				if (buffer.capacity() < bytes.length) {
@@ -191,10 +285,85 @@ class AlLogBuckets implements Closeable {
 				}
 			}
 			buffer.put(bytes);
+
+			if (lineCount == 0) { firsts[index] = line.timestamp(); }
+			lasts[index] = line.timestamp();
 			lineCount++;
+			counts[index] = lineCount;
 		}
 		flush();
 		channel.force(false);
+		if (!lines.isEmpty()) { isTimemapDirty = true; }
+	}
+
+
+
+	/**
+	 * @return true if the timemap has changes that should be written now
+	 */
+	public boolean isTimemapDue() {
+		return isTimemapDirty && (hasRotated || getTimemapDelay() == 0);
+	}
+
+
+	/**
+	 * @return true if the timemap has changes not written yet
+	 */
+	public boolean isTimemapDirty() {
+		return isTimemapDirty;
+	}
+
+
+	/**
+	 * @return ms to wait before the pending timemap changes can be written (0: now)
+	 */
+	public long getTimemapDelay() {
+		return Math.max(0, lastTimemapWrite + TIMEMAP_PERIOD_MS - System.currentTimeMillis());
+	}
+
+
+
+	/**
+	 * Write <code>timemap.json</code>: composed in a temporary file, then moved over the
+	 * previous one, so readers never see a half-written timemap.
+	 *
+	 * @throws IOException
+	 */
+	public void writeTimemap() throws IOException {
+
+		AlLogTimemap timemap = new AlLogTimemap();
+		timemap.nBuckets = nBuckets;
+		timemap.maxLines = maxLines;
+		timemap.current = index;
+		timemap.updated = System.currentTimeMillis();
+		timemap.buckets = new AlLogTimemap.Bucket[nBuckets];
+		for (int i = 0; i < nBuckets; i++) {
+			AlLogTimemap.Bucket bucket = new AlLogTimemap.Bucket();
+			bucket.index = i;
+			bucket.file = getBucketName(i);
+			bucket.lines = counts[i];
+			bucket.first = counts[i] > 0 ? firsts[i] : 0;
+			bucket.last = counts[i] > 0 ? lasts[i] : 0;
+			timemap.buckets[i] = bucket;
+		}
+
+		JsonStaticWriter writer = new JsonStaticWriter();
+		lexicon.composeDefault(writer, timemap, JsonStyle.JSON, "\t", false);
+
+		Path target = folder.resolve(AlLogTimemap.FILENAME);
+		Path temporary = folder.resolve(AlLogTimemap.FILENAME + ".tmp");
+		Files.writeString(temporary, writer.toString(), StandardCharsets.UTF_8,
+				StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+		try {
+			Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+		}
+		catch (AtomicMoveNotSupportedException e) {
+			Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+		}
+
+		isTimemapDirty = false;
+		hasRotated = false;
+		lastTimemapWrite = timemap.updated;
 	}
 
 
@@ -207,6 +376,7 @@ class AlLogBuckets implements Closeable {
 				channel.force(false);
 				channel.close();
 				channel = null;
+				writeTimemap();
 			}
 		}
 		finally {
@@ -237,6 +407,11 @@ class AlLogBuckets implements Closeable {
 		channel.close();
 		index = (index + 1) % nBuckets;
 		openFresh(index);
+		firsts[index] = 0;
+		lasts[index] = 0;
+		counts[index] = 0;
+		hasRotated = true;
+		isTimemapDirty = true;
 	}
 
 
@@ -297,7 +472,7 @@ class AlLogBuckets implements Closeable {
 			ByteBuffer readBuffer = ByteBuffer.allocate(8 * 1024);
 			boolean isComplete = false;
 
-			while (!isComplete && lineBytes.size() < MAX_FIRST_LINE_BYTES) {
+			while (!isComplete && lineBytes.size() < MAX_LINE_BYTES) {
 				readBuffer.clear();
 				int n = readChannel.read(readBuffer);
 				if (n < 0) { break; }
@@ -309,14 +484,75 @@ class AlLogBuckets implements Closeable {
 				}
 			}
 
-			if (!isComplete) { return Long.MIN_VALUE; }
+			return isComplete ? parseTimestamp(lineBytes.toString(StandardCharsets.UTF_8)) : Long.MIN_VALUE;
+		}
+		catch (IOException e) {
+			return Long.MIN_VALUE;
+		}
+	}
 
-			String line = lineBytes.toString(StandardCharsets.UTF_8);
+
+	/**
+	 * Read the last complete line of the bucket, from the end of the file: a few
+	 * kilobytes are enough unless the last event is very long.
+	 *
+	 * @return the timestamp of the last event of the bucket, or 0 if it cannot be read
+	 */
+	private long readLastTimestamp(Path path) {
+		try (FileChannel readChannel = FileChannel.open(path, StandardOpenOption.READ)) {
+			long size = readChannel.size();
+			int window = 8 * 1024;
+			while (true) {
+				int length = (int) Math.min(size, window);
+				ByteBuffer readBuffer = ByteBuffer.allocate(length);
+				readChannel.read(readBuffer, size - length);
+				byte[] bytes = readBuffer.array();
+
+				/* skip the trailing '\n' (and anything after the last one) */
+				int end = length;
+				while (end > 0 && bytes[end - 1] != '\n') { end--; }
+				if (end == 0) { return 0; }
+				end--;
+
+				int start = end;
+				while (start > 0 && bytes[start - 1] != '\n') { start--; }
+
+				if (start > 0 || length == size) {
+					long t = parseTimestamp(new String(bytes, start, end - start, StandardCharsets.UTF_8));
+					return t == Long.MIN_VALUE ? 0 : t;
+				}
+				if (window >= MAX_LINE_BYTES) { return 0; }
+				window *= 4;
+			}
+		}
+		catch (IOException e) {
+			return 0;
+		}
+	}
+
+
+	private long parseTimestamp(String line) {
+		try {
 			AlLogEvent event = (AlLogEvent) lexicon.parse(new JsonStaticReader(line), AlLogEvent.class, false);
 			return event.timestamp;
 		}
 		catch (Exception e) {
 			return Long.MIN_VALUE;
+		}
+	}
+
+
+	private AlLogTimemap readTimemap() {
+		Path path = folder.resolve(AlLogTimemap.FILENAME);
+		try {
+			if (!Files.isRegularFile(path)) { return null; }
+			String content = Files.readString(path, StandardCharsets.UTF_8);
+			AlLogTimemap timemap = (AlLogTimemap) lexicon.parse(new JsonStaticReader(content), AlLogTimemap.class,
+					false);
+			return timemap != null && timemap.nBuckets == nBuckets ? timemap : null;
+		}
+		catch (Exception e) {
+			return null;
 		}
 	}
 

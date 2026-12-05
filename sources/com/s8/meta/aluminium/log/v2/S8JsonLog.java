@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.s8.api.log.S8Log;
-import com.s8.api.log.S8LogEntryLevel;
+import com.s8.api.log.S8LogEntryNature;
 import com.s8.base.io.json.JSON_Lexicon;
 import com.s8.base.io.json.types.JSON_CompilingException;
 
@@ -20,14 +20,14 @@ import com.s8.base.io.json.types.JSON_CompilingException;
  * <h2>Where</h2>
  * <ul>
  * <li>System property <code>s8.log.dir</code> if set,</li>
- * <li>otherwise <code>${user.home}/.s8/logs</code>.</li>
+ * <li>otherwise <code>${user.home}/logs</code>.</li>
  * </ul>
  * If that folder is already used by another running log, <code>-${pid}</code> is appended
  * to the folder name. If no folder can be opened, events are printed to System.err.
  *
  * <h2>How</h2>
  * <ul>
- * <li><code>print_*</code> methods only take a timestamp and enqueue a request
+ * <li>{@link #record} only takes a timestamp and enqueues a request
  * (non-blocking: if the queue is full, the event is dropped and counted; a WARNING
  * reports the count later).</li>
  * <li>A single daemon thread ({@link AlLogWatchTask}) composes the JSON lines with
@@ -35,21 +35,24 @@ import com.s8.base.io.json.types.JSON_CompilingException;
  * <li>A JVM shutdown hook calls {@link #close()} so pending events are written.</li>
  * </ul>
  *
- * <h2>Levels</h2>
- * <ul>
- * <li><code>print_TRACE</code> → TRACE, <code>print_DEBUG</code> → DEBUG,
- * <code>print_INFO</code> → INFO, <code>print_SUCCESS</code> → SUCCESS,
- * <code>print_WARNING</code> → WARNING</li>
- * <li><code>print_EXCEPTION</code> → ERROR (red: a step that failed)</li>
- * <li><code>print_ERROR</code> → FATAL (magenta: the run stopped)</li>
- * </ul>
+ * <h2>Natures</h2>
+ * The {@link S8LogEntryNature} is written as the <code>level</code> of the line
+ * (TRACE, DEBUG, INFO, SUCCESS, WARNING, EXCEPTION, ERROR, FATAL): the viewer picks
+ * the box color and icon from it. Messages are joined with line breaks.
+ *
+ * <h2>Throwables</h2>
+ * {@link #format(Exception)} and {@link #format(Error)} render a stack trace as text
+ * (see {@link AlLogFormat}), to be passed as a message:
+ * <pre>
+ * S8.LOG.record(S8LogEntryNature.EXCEPTION, MyClass.class, user, "Failed to save", S8.LOG.format(e));
+ * </pre>
  */
 public class S8JsonLog implements S8Log, AutoCloseable {
 
 
 	public final static String FOLDER_PROPERTY = "s8.log.dir";
 
-	public final static int DEFAULT_NB_BUCKETS = 64;
+	public final static int DEFAULT_NB_BUCKETS = 256;
 
 	public final static int DEFAULT_MAX_LINES_PER_BUCKET = 16_000;
 
@@ -57,14 +60,14 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 
 	/**
-	 * @return <code>s8.log.dir</code> if set, <code>${user.home}/.s8/logs</code> otherwise
+	 * @return <code>s8.log.dir</code> if set, <code>${user.home}/logs</code> otherwise
 	 */
 	public static Path getDefaultFolder() {
 		String property = System.getProperty(FOLDER_PROPERTY);
 		if (property != null && !property.isBlank()) {
 			return Path.of(property);
 		}
-		return Path.of(System.getProperty("user.home"), ".s8", "logs");
+		return Path.of(System.getProperty("user.home"), "logs");
 	}
 
 
@@ -102,7 +105,7 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 	/**
 	 * @param folder log folder (null for the default one)
-	 * @param nBuckets number of files of the circular log (default: 64)
+	 * @param nBuckets number of files of the circular log (default: 256)
 	 * @param maxLinesPerBucket lines per file before moving on to the next one (default: 16 000)
 	 * @param queueCapacity max number of events waiting to be written (default: 65 536)
 	 */
@@ -111,7 +114,7 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 		JSON_Lexicon lexicon;
 		try {
-			lexicon = JSON_Lexicon.from(AlLogEvent.class);
+			lexicon = JSON_Lexicon.from(AlLogEvent.class, AlLogTimemap.class);
 		}
 		catch (JSON_CompilingException e) {
 			/* static definition: can only happen if AlLogEvent is broken */
@@ -192,145 +195,28 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 
 
-	private void push(S8LogEntryLevel level, Class<?> issuer, String event, String message, String user,
-			Throwable throwable) {
+	@Override
+	public void record(S8LogEntryNature nature, Class<?> issuer, String user, String event, String... messages) {
 		if (isClosed.get()) { return; }
-		AlLogRequest request = new AlLogRequest(System.currentTimeMillis(), level, issuer, event, message, user,
-				throwable);
+		AlLogRequest request = new AlLogRequest(System.currentTimeMillis(),
+				nature != null ? nature : S8LogEntryNature.INFO,
+				issuer, user, event, messages);
 		if (!queue.offer(request)) {
 			dropped.incrementAndGet();
 		}
 	}
 
 
-	private static String titleOf(Throwable throwable) {
-		return throwable != null ? throwable.getClass().getSimpleName() : "(null)";
-	}
-
-
-
-	/* <TRACE> */
 
 	@Override
-	public void print_TRACE(Class<?> issuer, String event, String message, String user) {
-		push(S8LogEntryLevel.TRACE, issuer, event, message, user, null);
+	public String format(Error error) {
+		return AlLogFormat.format(error);
 	}
+
 
 	@Override
-	public void print_TRACE(Class<?> issuer, String event, String message) {
-		push(S8LogEntryLevel.TRACE, issuer, event, message, null, null);
+	public String format(Exception exception) {
+		return AlLogFormat.format(exception);
 	}
-
-	/* </TRACE> */
-
-
-	/* <DEBUG> */
-
-	@Override
-	public void print_DEBUG(Class<?> issuer, String event, String message, String user) {
-		push(S8LogEntryLevel.DEBUG, issuer, event, message, user, null);
-	}
-
-	@Override
-	public void print_DEBUG(Class<?> issuer, String event, String message) {
-		push(S8LogEntryLevel.DEBUG, issuer, event, message, null, null);
-	}
-
-	/* </DEBUG> */
-
-
-	/* <INFO> */
-
-	@Override
-	public void print_INFO(Class<?> issuer, String event, String message, String user) {
-		push(S8LogEntryLevel.INFO, issuer, event, message, user, null);
-	}
-
-	@Override
-	public void print_INFO(Class<?> issuer, String event, String message) {
-		push(S8LogEntryLevel.INFO, issuer, event, message, null, null);
-	}
-
-	/* </INFO> */
-
-
-	/* <SUCCESS> */
-
-	@Override
-	public void print_SUCCESS(Class<?> issuer, String event, String message, String user) {
-		push(S8LogEntryLevel.SUCCESS, issuer, event, message, user, null);
-	}
-
-	@Override
-	public void print_SUCCESS(Class<?> issuer, String event, String message) {
-		push(S8LogEntryLevel.SUCCESS, issuer, event, message, null, null);
-	}
-
-	/* </SUCCESS> */
-
-
-	/* <WARNING> */
-
-	@Override
-	public void print_WARNING(Class<?> issuer, String event, String message, String user) {
-		push(S8LogEntryLevel.WARNING, issuer, event, message, user, null);
-	}
-
-	@Override
-	public void print_WARNING(Class<?> issuer, String event, String message) {
-		push(S8LogEntryLevel.WARNING, issuer, event, message, null, null);
-	}
-
-	@Override
-	public void print_WARNING(Class<?> issuer, Exception exception) {
-		push(S8LogEntryLevel.WARNING, issuer, titleOf(exception), null, null, exception);
-	}
-
-	/* </WARNING> */
-
-
-	/* <EXCEPTION> : ERROR level (red) */
-
-	@Override
-	public void print_EXCEPTION(Class<?> issuer, String event, String message, String user) {
-		push(S8LogEntryLevel.ERROR, issuer, event, message, user, null);
-	}
-
-	@Override
-	public void print_EXCEPTION(Class<?> issuer, String event, String message) {
-		push(S8LogEntryLevel.ERROR, issuer, event, message, null, null);
-	}
-
-	@Override
-	public void print_EXCEPTION(Class<?> issuer, Exception exception) {
-		push(S8LogEntryLevel.ERROR, issuer, titleOf(exception), null, null, exception);
-	}
-
-	/* </EXCEPTION> */
-
-
-	/* <ERROR> : FATAL level (magenta) */
-
-	@Override
-	public void print_ERROR(Class<?> issuer, String event, String message, String user) {
-		push(S8LogEntryLevel.FATAL, issuer, event, message, user, null);
-	}
-
-	@Override
-	public void print_ERROR(Class<?> issuer, String event, String message) {
-		push(S8LogEntryLevel.FATAL, issuer, event, message, null, null);
-	}
-
-	@Override
-	public void print_ERROR(Class<?> issuer, Error error, String user) {
-		push(S8LogEntryLevel.FATAL, issuer, titleOf(error), null, user, error);
-	}
-
-	@Override
-	public void print_ERROR(Class<?> issuer, Error error) {
-		push(S8LogEntryLevel.FATAL, issuer, titleOf(error), null, null, error);
-	}
-
-	/* </ERROR> */
 
 }

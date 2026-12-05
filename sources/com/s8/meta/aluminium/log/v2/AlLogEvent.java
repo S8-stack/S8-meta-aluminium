@@ -15,7 +15,7 @@ import com.s8.base.io.json.JSON_Type;
  * </p>
  *
  * <p>
- * Levels are stored as plain strings ({@link com.s8.api.log.S8LogEntryLevel#name()}):
+ * Levels are stored as plain strings ({@link com.s8.api.log.S8LogEntryNature#name()}):
  * the S8 JSON composer writes enums unquoted, which would not be valid JSON.
  * </p>
  */
@@ -25,7 +25,7 @@ public class AlLogEvent {
 	/** Timestamp, in milliseconds since epoch (UTC). */
 	public @JSON_Field(name = "t") long timestamp;
 
-	/** Level name: TRACE, DEBUG, INFO, SUCCESS, WARNING, ERROR, FATAL */
+	/** Nature name: TRACE, DEBUG, INFO, SUCCESS, WARNING, EXCEPTION, ERROR, FATAL */
 	public @JSON_Field(name = "level") String level;
 
 	/** Fully qualified name of the issuing class */
