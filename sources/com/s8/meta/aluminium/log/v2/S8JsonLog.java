@@ -2,6 +2,7 @@ package com.s8.meta.aluminium.log.v2;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -38,7 +39,14 @@ import com.s8.base.io.json.types.JSON_CompilingException;
  * <h2>Natures</h2>
  * The {@link S8LogEntryNature} is written as the <code>level</code> of the line
  * (TRACE, DEBUG, INFO, SUCCESS, WARNING, EXCEPTION, ERROR, FATAL): the viewer picks
- * the box color and icon from it. Messages are joined with line breaks.
+ * the box color and icon from it. Messages are joined with line breaks (null messages
+ * are skipped).
+ * <ul>
+ * <li>a null <code>nature</code> discards the record silently;</li>
+ * <li>a null <code>issuer</code> or <code>user</code> is accepted: the field is left
+ * out of the line (an issuer should nonetheless always be given, to trace entries
+ * back to the code).</li>
+ * </ul>
  *
  * <h2>Throwables</h2>
  * {@link #format(Exception)} and {@link #format(Error)} render a stack trace as text
@@ -197,10 +205,28 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 	@Override
 	public void record(S8LogEntryNature nature, Class<?> issuer, String user, String event, String... messages) {
-		if (isClosed.get()) { return; }
-		AlLogRequest request = new AlLogRequest(System.currentTimeMillis(),
-				nature != null ? nature : S8LogEntryNature.INFO,
-				issuer, user, event, messages);
+		push(nature, issuer, user, event, messages);
+	}
+
+
+	@Override
+	public void record(S8LogEntryNature nature, Class<?> issuer, String user, String event, List<String> messages) {
+		/* copied now: the caller may modify its list after this call */
+		push(nature, issuer, user, event, messages != null ? messages.toArray(new String[0]) : null);
+	}
+
+
+	@Override
+	public void record(S8LogEntryNature nature, Class<?> issuer, String user, String event) {
+		/* no message: the line has no "message" field */
+		push(nature, issuer, user, event, null);
+	}
+
+
+	private void push(S8LogEntryNature nature, Class<?> issuer, String user, String event, String[] messages) {
+		/* null nature: record discarded (as specified by S8Log) */
+		if (nature == null || isClosed.get()) { return; }
+		AlLogRequest request = new AlLogRequest(System.currentTimeMillis(), nature, issuer, user, event, messages);
 		if (!queue.offer(request)) {
 			dropped.incrementAndGet();
 		}
