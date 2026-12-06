@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.s8.api.flow.S8User;
 import com.s8.api.log.S8Log;
 import com.s8.api.log.S8LogEntryNature;
 import com.s8.base.io.json.JSON_Lexicon;
@@ -178,29 +179,37 @@ public class S8JsonLog implements S8Log, AutoCloseable {
 
 
 	@Override
-	public void record(S8LogEntryNature nature, Class<?> issuer, String user, String event, String... messages) {
+	public void record(S8LogEntryNature nature, Class<?> issuer, S8User user, String event, String... messages) {
 		push(nature, issuer, user, event, messages);
 	}
 
 
 	@Override
-	public void record(S8LogEntryNature nature, Class<?> issuer, String user, String event, List<String> messages) {
+	public void record(S8LogEntryNature nature, Class<?> issuer, S8User user, String event, List<String> messages) {
 		/* copied now: the caller may modify its list after this call */
 		push(nature, issuer, user, event, messages != null ? messages.toArray(new String[0]) : null);
 	}
 
 
 	@Override
-	public void record(S8LogEntryNature nature, Class<?> issuer, String user, String event) {
+	public void record(S8LogEntryNature nature, Class<?> issuer, S8User user, String event) {
 		/* no message: the line has no "message" field */
 		push(nature, issuer, user, event, null);
 	}
 
 
-	private void push(S8LogEntryNature nature, Class<?> issuer, String user, String event, String[] messages) {
+	private void push(S8LogEntryNature nature, Class<?> issuer, S8User user, String event, String[] messages) {
+		
+		
+		/*
+		 * 
+		 */
+		String username = user != null ? user.getUsername() : null;
+		
+		
 		/* null nature: record discarded (as specified by S8Log) */
 		if (nature == null || isClosed.get()) { return; }
-		AlLogRequest request = new AlLogRequest(System.currentTimeMillis(), nature, issuer, user, event, messages);
+		AlLogRequest request = new AlLogRequest(System.currentTimeMillis(), nature, issuer, username, event, messages);
 		if (!queue.offer(request)) {
 			dropped.incrementAndGet();
 		}

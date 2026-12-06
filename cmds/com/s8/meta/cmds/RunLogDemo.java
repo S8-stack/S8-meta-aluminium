@@ -1,11 +1,11 @@
 package com.s8.meta.cmds;
 
-import com.s8.api.log.S8LogEntryNature;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Random;
 
+import com.s8.api.flow.S8User;
+import com.s8.api.log.S8LogEntryNature;
 import com.s8.meta.aluminium.log.v2.S8JsonLog;
 
 
@@ -26,7 +26,7 @@ import com.s8.meta.aluminium.log.v2.S8JsonLog;
 public class RunLogDemo {
 
 
-	private static final String[] USERS = { "alice", "bob", "carol", null };
+	private static final S8User[] USERS = { new StubUser("alice"), new StubUser("bob"), new StubUser("carol"), null };
 
 	private static final String[] NODES = {
 			"root", "root/PLAN-architecture", "root/PLAN-go-to-market", "root/DEV-auth",
@@ -87,7 +87,7 @@ public class RunLogDemo {
 			}
 			/* </live> */
 
-			log.record(S8LogEntryNature.FATAL, RunLogDemo.class, "alice", "Run stopped",
+			log.record(S8LogEntryNature.FATAL, RunLogDemo.class, new StubUser("Alice"), "Run stopped",
 					"Demo finished after " + liveSeconds + " s of live events.",
 					"No more events will be written.");
 		}
@@ -103,7 +103,7 @@ public class RunLogDemo {
 	private int expandNode(boolean isLive) throws InterruptedException {
 		int n = 0;
 		String node = NODES[nodeCounter++ % NODES.length];
-		String user = USERS[random.nextInt(USERS.length)];
+		S8User user = USERS[random.nextInt(USERS.length)];
 		int attempt = nodeCounter;
 
 		log.record(S8LogEntryNature.TRACE, RunLogDemo.class, user, "Prompt built",
